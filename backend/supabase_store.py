@@ -110,7 +110,7 @@ async def get_profile(user: AuthUser) -> dict:
 
 
 async def save_profile(user: AuthUser, values: dict) -> dict:
-    allowed = {key: values[key] for key in ("display_name", "timezone", "role", "facts") if key in values}
+    allowed = {key: values[key] for key in ("display_name", "timezone", "role", "facts", "morning_brief_time", "onboarded") if key in values}
     rows = await rest(
         user,
         "POST",

@@ -1,0 +1,14 @@
+// Values come from apps/mobile/.env (see .env.example). EXPO_PUBLIC_ values
+// are bundled into the app, so only public keys belong here.
+export const config = {
+  apiUrl: (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, ''),
+  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
+  supabaseKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
+  googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
+};
+
+export const missingConfig = (Object.entries({
+  EXPO_PUBLIC_API_URL: config.apiUrl,
+  EXPO_PUBLIC_SUPABASE_URL: config.supabaseUrl,
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: config.supabaseKey,
+}) as [string, string][]).filter(([, value]) => !value).map(([key]) => key);
