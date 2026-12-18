@@ -18,6 +18,7 @@ const config: ExpoConfig = {
     // Change to a bundle id you own before the first TestFlight build.
     bundleIdentifier: process.env.IOS_BUNDLE_ID ?? 'com.calassistant.app',
     supportsTablet: false,
+    usesAppleSignIn: true,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       ...(googleScheme ? { CFBundleURLTypes: [{ CFBundleURLSchemes: [googleScheme] }] } : {}),
@@ -37,6 +38,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-localization',
     'expo-web-browser',
+    'expo-apple-authentication',
     ['expo-splash-screen', { backgroundColor: '#FBFAF7', image: './assets/images/splash-icon.png', imageWidth: 76 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },

@@ -10,6 +10,8 @@ export const supabase = createClient(config.supabaseUrl || 'https://missing.supa
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // PKCE: Google sign-in returns a one-time code that the app trades for a session.
+    flowType: 'pkce',
   },
 });
 
