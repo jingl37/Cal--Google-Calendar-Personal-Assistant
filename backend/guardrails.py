@@ -18,7 +18,7 @@ from calendar_assist import (
 )
 
 # Remembered facts for the user behind the current request. Calendar tools run
-# deep inside the Gemini SDK, so a context variable is how they reach them.
+# deep inside the agent's tool loop, so a context variable is how they reach them.
 USER_FACTS: ContextVar[tuple] = ContextVar("user_profile_facts", default=())
 
 

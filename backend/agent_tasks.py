@@ -1,6 +1,6 @@
 """Task tool for the agent.
 
-Gemini calls tools synchronously from a worker thread, while the task store
+The agent calls tools synchronously from a worker thread, while the task store
 is async. So the tool only collects the request, and the chat route saves
 the tasks (with Undo entries) once the turn is over.
 """

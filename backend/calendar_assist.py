@@ -4,7 +4,7 @@ A request binds the signed-in user's accounts with `set_calendar_accounts`.
 Reads cover every visible calendar on every account; writes go to the
 user's default calendar unless the event already lives somewhere else.
 
-The tool functions below are handed to Gemini, so their names, arguments and
+The tool functions below are handed to the model, so their names, arguments and
 docstrings are part of the agent's prompt.
 """
 

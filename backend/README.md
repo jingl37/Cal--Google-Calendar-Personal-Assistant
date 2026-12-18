@@ -11,7 +11,7 @@ area of the API lives in `routes/`.
 | `proactive.py` | Plain rules for the morning brief, conflicts and deadlines at risk |
 | `guardrails.py` | Conflict and preference checks before a write |
 | `schedule_import.py` | Class-schedule image/PDF to weekly classes |
-| `llm.py` | Gemini client with retry and fallback |
+| `llm.py` | Meta Muse client (OpenAI-compatible), retry/fallback and the agent's tool loop |
 
 From the project root, start the API server with:
 

@@ -1,7 +1,7 @@
 """Settings shared by every backend module.
 
 Importing this first loads the root .env, so modules that read settings at
-import time (Supabase, Gemini) see them.
+import time (Supabase, the model client) see them.
 """
 
 import os

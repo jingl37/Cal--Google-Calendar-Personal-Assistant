@@ -7,7 +7,7 @@ services:
     startCommand: uvicorn chatbot:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /test
     envVars:
-      - key: API_KEY
+      - key: MUSE_API_KEY
         sync: false
       - key: SUPABASE_URL
         sync: false

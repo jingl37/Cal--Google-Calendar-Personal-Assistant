@@ -6,7 +6,7 @@ from cryptography.fernet import Fernet
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.update({
-    "API_KEY": "test-key",
+    "MUSE_API_KEY": "test-key",
     "SUPABASE_URL": "https://example.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "publishable",
     "SUPABASE_SECRET_KEY": "secret",

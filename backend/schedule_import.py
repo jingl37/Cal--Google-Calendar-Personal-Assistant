@@ -4,9 +4,12 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from google.genai import types
+import base64
+import io
 
-from llm import call_gemini, clean_json, client
+import pypdfium2
+
+from llm import MODEL, clean_json, complete
 
 WEEKDAYS = {
     "monday": (0, "MO"), "tuesday": (1, "TU"), "wednesday": (2, "WE"),
@@ -15,20 +18,44 @@ WEEKDAYS = {
 SUPPORTED_SCHEDULE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp"}
 MAX_SCHEDULE_SIZE = 15 * 1024 * 1024
 MAX_SAVED_PREVIEW_SIZE = 3 * 1024 * 1024
+# A schedule or syllabus rarely needs more than its first few pages.
+MAX_PDF_PAGES = 6
+
+
+def image_urls(file_bytes: bytes, mime_type: str) -> list[str]:
+    """The upload as data URLs. PDF pages are rendered to PNG, since the
+    model reads images and the API has no documented PDF input."""
+    if mime_type != "application/pdf":
+        return [f"data:{mime_type};base64,{base64.b64encode(file_bytes).decode()}"]
+    try:
+        pdf = pypdfium2.PdfDocument(file_bytes)
+    except pypdfium2.PdfiumError as exc:
+        raise ValueError("That PDF couldn't be opened.") from exc
+    urls = []
+    try:
+        for index in range(min(len(pdf), MAX_PDF_PAGES)):
+            image = pdf[index].render(scale=2).to_pil()
+            buffer = io.BytesIO()
+            image.save(buffer, format="PNG")
+            urls.append(f"data:image/png;base64,{base64.b64encode(buffer.getvalue()).decode()}")
+    finally:
+        pdf.close()
+    if not urls:
+        raise ValueError("The PDF has no pages.")
+    return urls
 
 
 def extract_schedule(file_bytes, mime_type, timezone):
-    """Ask Gemini to turn an uploaded schedule into structured class details."""
+    """Ask the model to turn an uploaded schedule into structured class details."""
     prompt = f"""Read this class schedule image or PDF. Extract classes accurately into JSON only—no markdown.
 Return exactly this shape: {{"classes":[{{"name":"", "days":["Monday"], "start_time":"HH:MM", "end_time":"HH:MM", "location":"" or null, "start_date":"YYYY-MM-DD" or null, "end_date":"YYYY-MM-DD" or null}}], "missing":["..."], "notes":["..."]}}.
 Use 24-hour time. Do not guess unreadable names, days, dates, locations, or term boundaries; place missing information in `missing` instead. The user's timezone is {timezone}."""
-    response = call_gemini(lambda model: client.models.generate_content(
-        model=model,
-        contents=[types.Part.from_bytes(data=file_bytes, mime_type=mime_type), prompt],
-        config=types.GenerateContentConfig(temperature=0),
-    ))
+    content = [{"type": "image_url", "image_url": {"url": url}} for url in image_urls(file_bytes, mime_type)]
+    content.append({"type": "text", "text": prompt})
+    # Only the main model is known to read images, so no fallback here.
+    response = complete([{"role": "user", "content": content}], models=[MODEL])
     # Only keep classes that have enough information to be reviewed safely.
-    data = clean_json(response.text or "{}")
+    data = clean_json(response.content or "{}")
     classes = [item for item in data.get("classes", []) if item.get("name") and item.get("days") and item.get("start_time") and item.get("end_time")]
     classes = merge_duplicate_classes(classes)
     return {"classes": classes, "missing": data.get("missing", []), "notes": data.get("notes", [])}

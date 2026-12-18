@@ -55,7 +55,7 @@ async def upload_schedule(
     name: str = Form("there"),
     user: AuthUser = Depends(current_user),
 ):
-    # Validate the upload before sending it to Gemini for analysis.
+    # Validate the upload before sending it to the model for analysis.
     mime_type = file.content_type or ""
     if mime_type not in SUPPORTED_SCHEDULE_TYPES:
         raise HTTPException(status_code=415, detail="Upload a PDF, PNG, JPG, or WEBP schedule.")
@@ -63,7 +63,7 @@ async def upload_schedule(
     if not file_bytes or len(file_bytes) > MAX_SCHEDULE_SIZE:
         raise HTTPException(status_code=413, detail="Use a schedule file smaller than 15 MB.")
     try:
-        # Gemini's SDK is synchronous; keep the long analysis off the event loop.
+        # The model call is synchronous; keep the long analysis off the event loop.
         schedule = await run_in_threadpool(extract_schedule, file_bytes, mime_type, timezone)
     except (ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=422, detail="I couldn't read a class schedule from that file. Try a clearer image or PDF.") from exc
