@@ -1,46 +1,42 @@
-import { useColorScheme } from 'react-native';
-
-// The calendar stays calm; the mascot carries the personality.
-const light = {
-  background: '#FBFAF7',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F3F1EC',
-  border: '#E8E5DE',
-  text: '#1F1D2B',
-  textMuted: '#6B6880',
-  accent: '#7C6CF2',
-  accentSoft: '#EEEBFF',
-  danger: '#D64545',
-  success: '#2E9E6A',
-  warning: '#C98A1B',
+// "Fresh greens, yellow Dado" (J's pick, Dec 20). Light only: the cream and
+// lime palette is the brand, so the app keeps it in dark mode too.
+export const palette = {
+  background: '#F0E8D2', // cream
+  surface: '#FBF8EF', // warm white cards
+  sunken: '#F0E8D2', // inputs inside cards
+  lime: '#AEC867', // progress, main event, busy days
+  limeDeep: '#749857', // progress track
+  limeSoft: '#DCE6BF', // selected tab, small icon tiles
+  text: '#2F4733', // dark green text and buttons
+  textMuted: '#5B6552',
+  line: '#DED5BF',
+  ring: '#8A8A72',
+  switchOff: '#B3AE9B',
+  danger: '#B3261E',
+  white: '#FFFFFF',
+  busy: ['#FBF8EF', '#E3EACB', '#C6D996', '#9FBE63'] as const,
 };
 
-const dark: typeof light = {
-  background: '#141318',
-  surface: '#1E1D24',
-  surfaceMuted: '#26252D',
-  border: '#33313B',
-  text: '#F4F3F8',
-  textMuted: '#A3A0B5',
-  accent: '#9A8DF7',
-  accentSoft: '#2C2847',
-  danger: '#F06B6B',
-  success: '#4CC38A',
-  warning: '#E5A93B',
-};
+export type Palette = typeof palette;
 
-export type Palette = typeof light;
-
+/** Kept as a hook so screens read the same palette however it is chosen later. */
 export function usePalette(): Palette {
-  return useColorScheme() === 'dark' ? dark : light;
+  return palette;
 }
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
+export const shadow = {
+  card: { shadowColor: '#3C4628', shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  float: { shadowColor: '#3C4628', shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+};
+
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32 };
+export const radius = { sm: 14, md: 18, lg: 22, card: 28, pill: 999 };
 export const type = {
-  title: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.4 },
-  heading: { fontSize: 17, fontWeight: '600' as const },
-  body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 21 },
-  small: { fontSize: 13, fontWeight: '400' as const },
-  label: { fontSize: 12, fontWeight: '600' as const, letterSpacing: 0.4 },
+  hero: { fontSize: 42, fontWeight: '700' as const, letterSpacing: -1.2, lineHeight: 46 },
+  title: { fontSize: 40, fontWeight: '700' as const, letterSpacing: -1.2, lineHeight: 44 },
+  heading: { fontSize: 19, fontWeight: '700' as const },
+  body: { fontSize: 17, fontWeight: '400' as const, lineHeight: 22 },
+  strong: { fontSize: 17, fontWeight: '600' as const },
+  small: { fontSize: 15, fontWeight: '400' as const },
+  caption: { fontSize: 13, fontWeight: '400' as const },
 };

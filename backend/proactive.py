@@ -161,3 +161,89 @@ def brief_line(brief: dict) -> str:
     if brief["free_evening"]:
         parts.append("Your evening is free.")
     return " ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Dado's moment: what the mascot on Home is doing right now
+# ---------------------------------------------------------------------------
+
+# Poses match the Dado sprite sheets in the app (apps/mobile/src/components/dado).
+READY_BEFORE = timedelta(minutes=15)
+LEAVE_BEFORE = timedelta(minutes=10)
+WIND_DOWN = timedelta(hours=1)
+NEW_DAY = timedelta(hours=2)
+
+
+def _clock(text: str | None, fallback: time) -> time:
+    if not text:
+        return fallback
+    hours, minutes = str(text).split(":")[:2]
+    return time(int(hours), int(minutes))
+
+
+def in_quiet_hours(local: datetime, quiet_start: time, quiet_end: time) -> bool:
+    now = local.time()
+    if quiet_start <= quiet_end:
+        return quiet_start <= now < quiet_end
+    return now >= quiet_start or now < quiet_end
+
+
+def clock_label(moment: datetime) -> str:
+    return moment.strftime("%-I:%M")
+
+
+def dado_moment(items: list[dict], tasks: list[dict], now: datetime, timezone: str, name: str = "",
+                quiet_start: str | None = None, quiet_end: str | None = None) -> dict:
+    """Pick Dado's pose and line for Home, by plain rules (first match wins).
+
+    Quiet hours: asleep. The hour before: drowsy. A double booking today:
+    clash. In an event: focus (keeps quiet). Leaving for an event with a
+    place: run. An event within 15 minutes: ready. Every to-do done: happy.
+    The first two hours of the day: newday. Otherwise idle, watching you.
+    """
+    zone = ZoneInfo(timezone)
+    local = now.astimezone(zone)
+    start_quiet, end_quiet = _clock(quiet_start, time(21, 0)), _clock(quiet_end, time(8, 0))
+    day_start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_end = day_start + timedelta(days=1)
+    events = [entry for entry in timed(items, zone) if entry[0] < day_end and entry[1] > day_start]
+    current = next((entry for entry in events if entry[0] <= local < entry[1]), None)
+    upcoming = next((entry for entry in events if entry[0] > local), None)
+    later = [entry for entry in events if entry[1] > local]
+    clashes = find_conflicts([entry[2] for entry in later], timezone)
+    today_tasks = [task for task in tasks if task.get("due_at") and day_start <= _parse(task["due_at"], zone) < day_end
+                   and task.get("status") in ("open", "done")]
+    done = sum(1 for task in today_tasks if task.get("status") == "done")
+    left = len(today_tasks) - done
+    first = name.split(" ")[0] if name else ""
+
+    def moment(mood: str | None, line: str) -> dict:
+        return {"mood": mood, "line": line}
+
+    if in_quiet_hours(local, start_quiet, end_quiet):
+        result = moment("sleep", "Zzz")
+    elif in_quiet_hours(local + WIND_DOWN, start_quiet, end_quiet):
+        result = moment("drowsy", "Getting sleepy")
+    elif clashes:
+        result = moment("clash", "You're double booked!")
+    elif current:
+        result = moment("focus", f"Shh, {current[2]['title']}")
+    elif upcoming and upcoming[2].get("location") and upcoming[0] - local <= LEAVE_BEFORE:
+        result = moment("run", "Time to go!")
+    elif upcoming and upcoming[0] - local <= READY_BEFORE:
+        result = moment("ready", "Almost time!")
+    elif today_tasks and left == 0:
+        result = moment("happy", "You did it!")
+    elif local - datetime.combine(local.date(), end_quiet, zone) < NEW_DAY and local.time() >= end_quiet:
+        result = moment("newday", f"Morning, {first}!" if first else "Morning!")
+    else:
+        result = moment(None, "Tap me to talk")
+
+    nxt = current or upcoming
+    return {
+        **result,
+        "todo": {"done": done, "total": len(today_tasks), "left": left},
+        "next_event": {"title": nxt[2]["title"], "start": nxt[0].isoformat(), "now": nxt is current,
+                       "label": f'{nxt[2]["title"]} at {clock_label(nxt[0])}' if nxt is not current else f'{nxt[2]["title"]} now'}
+        if nxt else None,
+    }

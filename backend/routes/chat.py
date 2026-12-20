@@ -1,6 +1,7 @@
 """Chat with Cal: a Muse turn that can act on the user's calendars."""
 
 import json
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -10,7 +11,8 @@ from starlette.concurrency import run_in_threadpool
 
 import store
 from calendar_assist import ACTION_SINK
-from deps import calendar_user
+from calendar_assist import CURRENT_ACCOUNTS
+from deps import any_calendar_user
 from guardrails import calendar_tools
 import llm
 from llm import ModelUnavailable, clean_json, run_agent
@@ -22,6 +24,38 @@ from agent_tasks import TASK_SINK, add_task, start_task_sink
 router = APIRouter()
 
 
+VOICES = {
+    "cheerful": "Your voice is cheerful and warm, with the odd playful word.",
+    "calm": "Your voice is calm and gentle: unhurried, plain and reassuring.",
+    "sleepy": "Your voice is sleepy and cozy: soft, slow and a little dreamy, but still clear.",
+}
+CLASH_WORDS = re.compile(r"overlap|double[- ]book|conflict|clash", re.IGNORECASE)
+
+
+def change_card(entry: dict) -> dict | None:
+    """A chat card for one change Dado made, with its Undo id."""
+    after, before = entry.get("after") or {}, entry.get("before") or {}
+    event = after or before
+    if entry.get("target_type") not in ("google_event", "event") or not event:
+        return None
+    start, end = event.get("start", {}), event.get("end", {})
+    return {
+        "kind": "event",
+        "action": entry.get("action"),
+        "title": event.get("summary") or event.get("title") or "Event",
+        "start": start.get("dateTime") or start.get("date") if isinstance(start, dict) else event.get("starts_at"),
+        "end": end.get("dateTime") or end.get("date") if isinstance(end, dict) else event.get("ends_at"),
+        "action_id": entry["id"],
+    }
+
+
+def reply_mood(reply: str, cards: list[dict]) -> str:
+    """How Dado reacts to its own answer: a clash, a happy change or ready."""
+    if CLASH_WORDS.search(reply):
+        return "clash"
+    return "happy" if cards else "ready"
+
+
 class ChatInput(BaseModel):
     message: str
     conversation_id: str | None = None
@@ -30,7 +64,7 @@ class ChatInput(BaseModel):
 
 
 @router.post("/api/chat")
-async def chat_with_ai(input_data: ChatInput, user: AuthUser = Depends(calendar_user)):
+async def chat_with_ai(input_data: ChatInput, user: AuthUser = Depends(any_calendar_user)):
     # Save the user message first so the assistant can use recent chat memory.
     now = datetime.now().isoformat()
     conversation = await get_or_create_conversation(user, input_data.conversation_id, input_data.message)
@@ -47,7 +81,14 @@ async def chat_with_ai(input_data: ChatInput, user: AuthUser = Depends(calendar_
     # now, and Cal answers questions about times that have already passed.
     current_time = now_local.strftime("%-I:%M %p")
     # Give each model request the current conversation and any pending import.
-    instruction = f"""You are Cal, {input_data.name}'s thoughtful personal calendar assistant.
+    voice = VOICES.get(profile.get("dado_voice") or "cheerful", VOICES["cheerful"])
+    has_google = bool(CURRENT_ACCOUNTS.get())
+    calendar_note = ("" if has_google else
+                     "Google Calendar is not connected yet, so you can't read or change calendar events. You can still add tasks. "
+                     "If they ask about events, tell them to connect Google Calendar from the Me tab.\n")
+    instruction = f"""You are Dado, the little calendar-cube character inside the Cal app, and {input_data.name}'s personal calendar assistant.
+{voice} Keep replies short: one to three sentences, like a text message. No markdown.
+{calendar_note}
 Today is {today} and the current local time is {current_time}; their timezone is {input_data.timezone}.
 Words like "tonight", "later", "this afternoon" are relative to that current time. If the user asks about a time that has already passed today, say so rather than answering as if it were still upcoming.
 You can access their Google Calendar to create, delete, update events and find availability. Always use safe_create_calendar_event to create an event. If it returns needs_confirmation, explain the concern, offer any alternatives, and ask whether the user wants to keep the proposed time anyway. Only call it again with confirmed=true after the user clearly says yes. This applies to overlaps, tight transitions, and preference warnings.
@@ -68,7 +109,7 @@ Pending class-schedule import, if any:
 If there is a pending class-schedule import, ask for missing term dates or locations. Do not create any imported class events until the user explicitly confirms with a clear instruction such as “add all classes.” Once they confirm and all required dates are known, create every class as a weekly recurring Google Calendar event on each listed day through the term."""
     def ask_cal():
         """Blocking model turn, including any calendar tool calls it makes."""
-        return run_agent(instruction, input_data.message, [*calendar_tools, add_task])
+        return run_agent(instruction, input_data.message, [*calendar_tools, add_task] if has_google else [add_task])
 
     task_requests = start_task_sink()
     try:
@@ -85,10 +126,14 @@ If there is a pending class-schedule import, ask for missing term dates or locat
         raise HTTPException(status_code=500, detail=f"Backend Error: {exc}") from exc
 
     # Record what the agent changed so the app can offer Undo.
-    action_ids = [entry["id"] for entry in await store.flush_recorded_actions(user, ACTION_SINK.get(), "agent")]
+    entries = await store.flush_recorded_actions(user, ACTION_SINK.get(), "agent")
+    cards = [card for card in (change_card(entry) for entry in entries) if card]
+    action_ids = [entry["id"] for entry in entries]
     for values in task_requests:
-        _, action = await store.create_task(user, {k: v for k, v in values.items() if v is not None}, actor="agent")
+        task, action = await store.create_task(user, {k: v for k, v in values.items() if v is not None}, actor="agent")
         action_ids.append(action["id"])
+        cards.append({"kind": "task", "action": "create", "title": task["title"], "start": task.get("due_at"),
+                      "end": None, "action_id": action["id"]})
     TASK_SINK.set(None)
 
     # Save Cal's reply too, so it is available when the user returns to this chat.
@@ -102,4 +147,5 @@ If there is a pending class-schedule import, ask for missing term dates or locat
         await db_save_profile(user, {"facts": profile["facts"]})
     except Exception: pass
     await db_save_conversation(user, conversation)
-    return {"response": reply, "conversation_id": conversation_id, "title": conversation["title"], "action_ids": action_ids}
+    return {"response": reply, "conversation_id": conversation_id, "title": conversation["title"],
+            "action_ids": action_ids, "cards": cards, "mood": reply_mood(reply, cards)}

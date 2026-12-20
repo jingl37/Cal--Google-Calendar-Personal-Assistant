@@ -12,9 +12,10 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'cal',
-  userInterfaceStyle: 'automatic',
+  // The cream and lime palette is the brand, in light and dark mode alike.
+  userInterfaceStyle: 'light',
   ios: {
-    icon: './assets/expo.icon',
+    icon: './assets/images/icon.png',
     // Change to a bundle id you own before the first TestFlight build.
     bundleIdentifier: process.env.IOS_BUNDLE_ID ?? 'com.calassistant.app',
     supportsTablet: false,
@@ -26,7 +27,7 @@ const config: ExpoConfig = {
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: '#EEEBFF',
+      backgroundColor: '#F0E8D2',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -39,7 +40,7 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-web-browser',
     'expo-apple-authentication',
-    ['expo-splash-screen', { backgroundColor: '#FBFAF7', image: './assets/images/splash-icon.png', imageWidth: 76 }],
+    ['expo-splash-screen', { backgroundColor: '#F0E8D2', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 };

@@ -1,183 +1,142 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Animated, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AgendaRow } from '@/components/agenda-row';
-import { Mascot } from '@/components/mascot';
-import { Button, Card, Notice, Screen, Section } from '@/components/ui';
-import { api, ApiError, query } from '@/lib/api';
-import { deviceTimeZone, endOfToday, formatDay, isoDate, localIso } from '@/lib/time';
-import type { Agenda, Brief, TaskItem } from '@/lib/types';
-import { radius, space, type, usePalette } from '@/lib/theme';
+import { brain } from '@/components/dado/brain';
+import { Dado } from '@/components/dado/dado';
+import { useTalkToDado } from '@/components/tab-bar';
+import { Tap } from '@/components/ui';
+import { query } from '@/lib/api';
+import { deviceTimeZone } from '@/lib/time';
+import type { Home } from '@/lib/types';
+import { palette, shadow, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import { useUndo } from '@/lib/undo';
 
-const CHECK_IN_HOUR = 18;
+const REFRESH_MS = 60_000;
 
-export default function TodayScreen() {
-  const palette = usePalette();
-  const { offerUndo } = useUndo();
-  const timezone = deviceTimeZone();
+/**
+ * Home is Dado's room. Dado's pose follows your day (asleep in quiet hours,
+ * perking up before an event, quiet during one) and thought bubbles lead to
+ * your to-dos, your next event and anything waiting for you. Tap Dado to talk.
+ */
+export default function HomeScreen() {
+  const { width, height } = useWindowDimensions();
+  const home = useApi<Home>(`/api/home${query({ timezone: deviceTimeZone() })}`);
+  const { reacting, talk } = useTalkToDado();
+  const { reload } = home;
   const today = new Date();
-  const brief = useApi<Brief>(`/api/brief${query({ timezone })}`);
-  const agenda = useApi<Agenda>(`/api/agenda${query({ date: isoDate(today), timezone })}`);
-  const [newTask, setNewTask] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const size = Math.min(350, width - 40, height * 0.42);
+  const data = home.data;
 
-  const reloadAll = () => {
-    brief.reload();
-    agenda.reload();
-  };
+  useFocusEffect(useCallback(() => {
+    const id = setInterval(reload, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [reload]));
 
-  async function addTask() {
-    const title = newTask.trim();
-    if (!title) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      const result = await api<{ action_id: string }>('/api/tasks', {
-        method: 'POST',
-        body: { title, due_at: localIso(endOfToday()) },
-      });
-      setNewTask('');
-      reloadAll();
-      offerUndo({ actionIds: [result.action_id], message: `Added "${title}"`, onUndone: reloadAll });
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : "Couldn't add that task.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggle(task: TaskItem) {
-    const status = task.status === 'done' ? 'open' : 'done';
-    try {
-      const result = await api<{ action_id: string }>(`/api/tasks/${task.id}`, { method: 'PATCH', body: { status } });
-      reloadAll();
-      if (status === 'done') offerUndo({ actionIds: [result.action_id], message: 'Nice, checked off.', onUndone: reloadAll });
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : "Couldn't update that task.");
-    }
-  }
-
-  async function checkIn(task: TaskItem, choice: 'done' | 'roll') {
-    try {
-      const result = await api<{ action_ids: string[] }>('/api/tasks/check-in', {
-        method: 'POST',
-        body: { [choice]: [task.id], timezone },
-      });
-      reloadAll();
-      offerUndo({
-        actionIds: result.action_ids,
-        message: choice === 'done' ? 'Checked off.' : `Moved "${task.title}" to tomorrow`,
-        onUndone: reloadAll,
-      });
-    } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : "Couldn't save that.");
-    }
-  }
-
-  const items = agenda.data?.items ?? [];
-  const openToday = items.filter((item): item is TaskItem => item.kind === 'task' && item.status === 'open');
-  const alerts = brief.data?.new_alerts.filter((alert) => alert.policy === 'instant') ?? [];
-  const showCheckIn = today.getHours() >= CHECK_IN_HOUR && openToday.length > 0;
+  const hello = data ? `${data.greeting} ${data.brief}` : undefined;
+  const todoText = data && data.todo.total > 0
+    ? data.todo.left === 0 ? 'All to\u2011dos done!' : `${data.todo.left} to\u2011do${data.todo.left === 1 ? '' : 's'} left`
+    : null;
+  const eventText = data?.next_event?.label ?? (data && !data.google_connected ? 'Connect your calendar' : null);
 
   return (
-    <Screen title="Today" subtitle={formatDay(today)} refreshing={brief.loading || agenda.loading}>
-      <Card style={styles.briefCard}>
-        <Mascot size={52} color={palette.accent} mood={brief.error ? 'oops' : 'idle'} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.heading, { color: palette.text }]}>{brief.data?.greeting ?? 'Hi!'}</Text>
-          <Text style={[type.body, { color: palette.textMuted, marginTop: 2 }]}>
-            {brief.error ?? brief.data?.line ?? 'Looking at your day…'}
-          </Text>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: palette.background }}>
+      <View style={styles.header}>
+        <Text style={[type.body, { fontSize: 20, color: palette.textMuted }]}>
+          {today.toLocaleDateString([], { weekday: 'long' })}
+        </Text>
+        <Text accessibilityRole="header" style={[type.hero, { color: palette.text }]}>
+          {today.toLocaleDateString([], { month: 'long', day: 'numeric' })}
+        </Text>
+      </View>
+
+      <View style={styles.stage}>
+        <View style={styles.bubbles}>
+          {todoText && !reacting && (
+            <Bubble size={108} delay={0} tail="right" label={todoText} onPress={() => router.navigate('/todo')}
+              style={{ left: 20, top: 0 }} />
+          )}
+          {eventText && !reacting && (
+            <Bubble size={128} delay={800} tail="left" label={eventText}
+              onPress={() => router.navigate(data?.google_connected ? '/calendar' : '/me')}
+              style={{ right: 22, top: -4 }} />
+          )}
         </View>
-      </Card>
 
-      {alerts.length > 0 && (
-        <Pressable accessibilityRole="link" onPress={() => router.push('/inbox')}>
-          <Card style={{ marginTop: space.md, borderColor: palette.warning }}>
-            <Text style={[type.heading, { color: palette.text }]}>
-              {alerts.length === 1 ? alerts[0].title : `${alerts.length} things need you`}
-            </Text>
-            <Text style={[type.small, { color: palette.textMuted, marginTop: 2 }]}>Open Inbox to decide</Text>
-          </Card>
-        </Pressable>
-      )}
+        <Tap onPress={() => talk({ hello })} label="Talk to Dado" hint="Opens the chat"
+          style={{ width: size, height: size, alignSelf: 'center', marginTop: 96 }}>
+          <Dado size={size} mood={data?.mood ?? null} reacting={reacting} />
+        </Tap>
 
-      {agenda.data && !agenda.data.google_connected && (
-        <Card style={{ marginTop: space.md }}>
-          <Text style={[type.heading, { color: palette.text }]}>Bring in your calendars</Text>
-          <Text style={[type.body, { color: palette.textMuted, marginVertical: space.sm }]}>
-            Connect Google Calendar so Cal can see your whole week.
-          </Text>
-          <Button label="Connect Google Calendar" onPress={() => router.push('/me')} />
-        </Card>
-      )}
-
-      {showCheckIn && (
-        <Section title="Did you finish?">
-          {openToday.map((task) => (
-            <Card key={task.id} style={{ marginBottom: space.sm }}>
-              <Text style={[type.heading, { color: palette.text }]}>{task.title}</Text>
-              <View style={styles.checkInRow}>
-                <View style={{ flex: 1 }}><Button label="Done" onPress={() => checkIn(task, 'done')} /></View>
-                <View style={{ flex: 1 }}><Button label="Move to tomorrow" kind="secondary" onPress={() => checkIn(task, 'roll')} /></View>
-              </View>
-            </Card>
-          ))}
-        </Section>
-      )}
-
-      <Section title="Your day">
-        {agenda.error ? <Notice text={agenda.error} tone="danger" /> : null}
-        {agenda.data && items.length === 0 ? (
-          <Notice text="Nothing scheduled. Ask Cal to plan something, or enjoy the space." />
-        ) : null}
-        {items.map((item) => (
-          <AgendaRow key={`${item.kind}-${item.id}`} item={item} onToggleTask={toggle} />
-        ))}
-      </Section>
-
-      <Section title="Add a task for today">
-        <View style={[styles.addRow, { borderColor: palette.border, backgroundColor: palette.surface }]}>
-          <TextInput
-            accessibilityLabel="New task"
-            value={newTask}
-            onChangeText={setNewTask}
-            onSubmitEditing={addTask}
-            placeholder="e.g. Finish problem set 4"
-            placeholderTextColor={palette.textMuted}
-            returnKeyType="done"
-            style={[type.body, styles.input, { color: palette.text }]}
-          />
-          <Pressable accessibilityRole="button" onPress={addTask} disabled={busy || !newTask.trim()} hitSlop={8}>
-            <Text style={[type.heading, { color: newTask.trim() ? palette.accent : palette.textMuted }]}>Add</Text>
-          </Pressable>
+        <View style={styles.footer}>
+          {data && data.alerts > 0 && !reacting ? (
+            <Drift delay={1200}>
+              <Tap onPress={() => router.push('/inbox')} label={`${data.alerts} things need you`} style={[styles.pill, { backgroundColor: palette.lime }]}>
+                <Text style={styles.pillText}>{data.alerts === 1 ? '1 thing needs you' : `${data.alerts} things need you`}</Text>
+              </Tap>
+            </Drift>
+          ) : <View />}
+          {!reacting && (
+            <Drift delay={400}>
+              <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={styles.pill}>
+                <Text style={styles.pillText}>{home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me to talk'}</Text>
+                <View style={[styles.dot, { left: 4, top: -8, width: 18, height: 18 }]} />
+                <View style={[styles.dot, { left: -10, top: -20, width: 10, height: 10 }]} />
+              </Tap>
+            </Drift>
+          )}
         </View>
-        {problem ? <Notice text={problem} tone="danger" /> : null}
-      </Section>
+      </View>
+    </SafeAreaView>
+  );
+}
 
-      {(agenda.data?.undated_tasks.length ?? 0) > 0 && (
-        <Section title="Someday">
-          {agenda.data?.undated_tasks.map((task) => <AgendaRow key={task.id} item={task} onToggleTask={toggle} />)}
-        </Section>
-      )}
-    </Screen>
+/** Gently bob up and down, like the bubbles in the design. */
+function Drift({ delay, children }: { delay: number; children: React.ReactNode }) {
+  const y = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (brain.still) return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(y, { toValue: -7, duration: 2200, delay, useNativeDriver: true }),
+      Animated.timing(y, { toValue: 0, duration: 2200, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [delay, y]);
+  return <Animated.View style={{ transform: [{ translateY: y }] }}>{children}</Animated.View>;
+}
+
+function Bubble({ size, label, onPress, style, delay, tail }: {
+  size: number;
+  label: string;
+  onPress: () => void;
+  style: StyleProp<ViewStyle>;
+  delay: number;
+  tail: 'left' | 'right';
+}) {
+  return (
+    <View style={[{ position: 'absolute' }, style]}>
+      <Drift delay={delay}>
+        <Tap onPress={onPress} label={label}
+          style={[styles.bubble, { width: size, height: size, borderRadius: size / 2 }]}>
+          <Text style={styles.bubbleText} numberOfLines={4}>{label}</Text>
+          <View style={[styles.dot, { width: 18, height: 18, bottom: -8 }, tail === 'right' ? { right: 0 } : { left: 2 }]} />
+          <View style={[styles.dot, { width: 10, height: 10, bottom: -22 }, tail === 'right' ? { right: -12 } : { left: -10 }]} />
+        </Tap>
+      </Drift>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  briefCard: { marginTop: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  checkInRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-  },
-  input: { flex: 1, minHeight: 44 },
+  header: { alignItems: 'center', paddingTop: 24 },
+  stage: { flex: 1 },
+  bubbles: { position: 'absolute', left: 0, right: 0, top: 8, height: 140, zIndex: 2 },
+  bubble: { backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, ...shadow.float },
+  bubbleText: { ...type.strong, fontWeight: '700', fontSize: 15, lineHeight: 19, color: palette.text, textAlign: 'center' },
+  dot: { position: 'absolute', borderRadius: 18, backgroundColor: palette.surface },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 26, marginTop: 8 },
+  pill: { height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', ...shadow.float },
+  pillText: { ...type.strong, fontWeight: '700', fontSize: 17, color: palette.text },
 });

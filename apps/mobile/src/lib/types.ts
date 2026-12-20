@@ -87,9 +87,44 @@ export type InboxItem = {
   created_at: string;
 };
 
+export type Mood = 'gasp' | 'cover' | 'sleep' | 'focus' | 'happy' | 'clash' | 'run' | 'newday' | 'ready' | 'nope' | 'drowsy';
+
+export type ChatCard = {
+  kind: 'event' | 'task';
+  action: 'create' | 'update' | 'delete';
+  title: string;
+  start: string | null;
+  end: string | null;
+  action_id: string;
+};
+
 export type ChatReply = {
   response: string;
   conversation_id: string;
   title: string;
   action_ids: string[];
+  cards: ChatCard[];
+  mood: Mood;
+};
+
+export type Home = {
+  mood: Mood | null;
+  line: string;
+  greeting: string;
+  brief: string;
+  name: string;
+  voice: 'cheerful' | 'calm' | 'sleepy';
+  alerts: number;
+  google_connected: boolean;
+  todo: { done: number; total: number; left: number };
+  next_event: { title: string; start: string; now: boolean; label: string } | null;
+};
+
+export type Profile = {
+  display_name: string;
+  dado_voice: 'cheerful' | 'calm' | 'sleepy';
+  reminders: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  morning_brief_time: string;
 };

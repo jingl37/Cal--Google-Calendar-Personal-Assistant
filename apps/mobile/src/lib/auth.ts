@@ -85,12 +85,37 @@ export function normalizePhone(input: string): string | null {
   return null;
 }
 
-export async function sendPhoneCode(phone: string): Promise<SignInResult> {
-  const { error } = await supabase.auth.signInWithOtp({ phone });
-  return error ? { ok: false, message: error.message } : { ok: true };
+export type Contact = { kind: 'phone' | 'email'; value: string };
+
+/** Read "Phone or email" as one or the other, or null if it is neither yet. */
+export function parseContact(input: string): Contact | null {
+  const text = input.trim();
+  if (text.includes('@')) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? { kind: 'email', value: text.toLowerCase() } : null;
+  const phone = normalizePhone(text);
+  return phone ? { kind: 'phone', value: phone } : null;
 }
 
-export async function verifyPhoneCode(phone: string, token: string): Promise<SignInResult> {
-  const { error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
-  return error ? { ok: false, message: error.message } : { ok: true };
+/**
+ * One way in for everyone: a one-time code by text or email. New people get
+ * an account, returning people sign in, so there is no separate sign-up.
+ */
+export async function sendCode(contact: Contact): Promise<SignInResult> {
+  const { error } = contact.kind === 'phone'
+    ? await supabase.auth.signInWithOtp({ phone: contact.value })
+    : await supabase.auth.signInWithOtp({ email: contact.value, options: { shouldCreateUser: true } });
+  return error ? { ok: false, message: friendly(error.message) } : { ok: true };
+}
+
+export async function verifyCode(contact: Contact, token: string): Promise<SignInResult> {
+  const { error } = contact.kind === 'phone'
+    ? await supabase.auth.verifyOtp({ phone: contact.value, token, type: 'sms' })
+    : await supabase.auth.verifyOtp({ email: contact.value, token, type: 'email' });
+  return error ? { ok: false, message: friendly(error.message) } : { ok: true };
+}
+
+function friendly(message: string): string {
+  if (/expired|invalid/i.test(message)) return "That code didn't work. Check it, or send a new one.";
+  if (/rate|security purposes/i.test(message)) return 'Too many tries. Wait a minute, then send a new code.';
+  if (/provider|sms|unsupported phone/i.test(message)) return "Text codes aren't set up yet. Use your email for now.";
+  return message;
 }

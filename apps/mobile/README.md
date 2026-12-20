@@ -1,12 +1,19 @@
 # Cal for iPhone
 
-Expo (SDK 58) app with Today, Calendar, Inbox and Me tabs, plus the mascot
-button that opens Ask Cal. It talks to the FastAPI backend in `../../backend`.
+Expo (SDK 58) app in the "fresh greens, yellow Dado" design: Chat (Dado's
+home), To-do, Calendar and Me tabs, a full-screen chat with Dado, and an
+Inbox sheet. It talks to the FastAPI backend in `../../backend`.
+
+Dado lives in `src/components/dado`: three sprite sheets in `assets/dado`
+(gaze, expressions, tap reaction) and a small "brain" that picks the pose.
+Home asks `/api/home` every minute for Dado's mood (asleep in quiet hours,
+ready before an event, quiet during one, happy when every to-do is done).
 
 ## Run it
 
-1. Apply `supabase/migrations/202612180001_unified_store.sql` to your Supabase
-   project (SQL editor or `supabase db push`).
+1. Apply `supabase/migrations/202612180001_unified_store.sql` and then
+   `202612200001_dado_settings.sql` to your Supabase project (SQL editor or
+   `supabase db push`).
 2. Start the backend from the project root:
    `.venv/bin/python -m uvicorn chatbot:app --app-dir backend --host 0.0.0.0 --port 8000 --reload`
 3. Copy `.env.example` to `.env` here and fill it in. On a real iPhone,
@@ -14,7 +21,19 @@ button that opens Ask Cal. It talks to the FastAPI backend in `../../backend`.
    `http://192.168.1.20:8000`), not `localhost`.
 4. `npm install`, then `npx expo start` and open it in Expo Go.
 
-Expo Go is enough for sign-in, Today, Calendar, Inbox, tasks and Ask Cal.
+Expo Go is enough for sign-in, Home, To-do, Calendar, Inbox and the chat.
+
+## Sign-in
+
+There is one sign-in screen for new and returning people: Apple, Google, or a
+6-digit code sent to a phone number or email. In Supabase (Authentication):
+
+- Email: in Email Templates, add `{{ .Token }}` to both "Magic Link" and
+  "Confirm signup" so the email carries the code.
+- Phone: turn on the Phone provider with an SMS service such as Twilio.
+- Apple: turn on the Apple provider and add `host.exp.Exponent` (Expo Go)
+  and your bundle id as client ids.
+- Redirect URLs: `exp://**` and `cal://auth-callback` (for Google).
 
 ## Connecting Google from the app
 

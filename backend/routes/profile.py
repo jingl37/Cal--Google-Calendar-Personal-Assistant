@@ -15,6 +15,10 @@ class ProfileInput(BaseModel):
     timezone: str | None = None
     morning_brief_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     onboarded: bool | None = None
+    dado_voice: str | None = Field(default=None, pattern="^(cheerful|calm|sleepy)$")
+    reminders: bool | None = None
+    quiet_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    quiet_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
 
 
 @router.get("/api/profile")

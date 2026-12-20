@@ -160,3 +160,71 @@ def test_account_copied_from_old_table_gets_its_calendars(client, google, db):
     assert agenda.status_code == 200
     calendars = client.get("/api/accounts").json()["accounts"][0]["calendars"]
     assert [(c["external_id"], c["is_default"]) for c in calendars] == [("j@gmail.com", True)]
+
+
+def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    import routes.brief as brief
+
+    class FrozenNow(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 18, 12, 0, tzinfo=ZoneInfo(TZ))
+
+    monkeypatch.setattr(brief, "datetime", FrozenNow)
+    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    personal.add("j@gmail.com", "Lunch with Ana", "2026-12-18T12:10:00-05:00", "2026-12-18T13:00:00-05:00")
+    client.post("/api/tasks", json={"title": "Water plants", "due_at": "2026-12-18T18:00:00-05:00"})
+    client.put("/api/profile", json={"dado_voice": "calm", "quiet_start": "22:00", "quiet_end": "07:30"})
+
+    home = client.get("/api/home", params={"timezone": TZ}).json()
+    assert home["mood"] == "ready" and home["line"] == "Almost time!"
+    assert home["next_event"]["label"] == "Lunch with Ana at 12:10"
+    assert home["todo"] == {"done": 0, "total": 1, "left": 1}
+    assert home["voice"] == "calm" and home["google_connected"] is True
+
+
+def test_chat_returns_change_cards_and_mood(client, connect, monkeypatch):
+    import calendar_assist
+    import llm
+    import routes.chat as chat
+
+    connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    seen_tools = []
+
+    def fake_agent(instruction, message, tools):
+        seen_tools.extend(tool.__name__ for tool in tools)
+        calendar_assist.insert_event({"summary": "Coffee with Ana",
+                                      "start": {"dateTime": "2026-12-21T14:00:00-05:00"},
+                                      "end": {"dateTime": "2026-12-21T15:00:00-05:00"}})
+        return "Done! Coffee with Ana is on Monday at 2."
+
+    monkeypatch.setattr(chat, "run_agent", fake_agent)
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
+    reply = client.post("/api/chat", json={"message": "coffee with Ana monday 2pm", "timezone": TZ}).json()
+    assert reply["mood"] == "happy"
+    card = reply["cards"][0]
+    assert (card["kind"], card["title"], card["start"]) == ("event", "Coffee with Ana", "2026-12-21T14:00:00-05:00")
+    assert card["action_id"] in reply["action_ids"]
+    assert "add_task" in seen_tools and len(seen_tools) > 1
+
+
+def test_chat_without_google_still_works_with_tasks_only(client, monkeypatch):
+    import llm
+    import routes.chat as chat
+
+    seen = {}
+
+    def fake_agent(instruction, message, tools):
+        seen["tools"] = [tool.__name__ for tool in tools]
+        seen["instruction"] = instruction
+        return "Those two overlap, want me to move one?"
+
+    monkeypatch.setattr(chat, "run_agent", fake_agent)
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
+    response = client.post("/api/chat", json={"message": "hi", "timezone": TZ})
+    assert response.status_code == 200, response.text
+    assert seen["tools"] == ["add_task"] and "not connected" in seen["instruction"]
+    assert response.json()["mood"] == "clash"

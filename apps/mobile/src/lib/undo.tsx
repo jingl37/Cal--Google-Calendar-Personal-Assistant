@@ -1,92 +1,102 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { brain } from '@/components/dado/brain';
+
 import { api } from './api';
-import { radius, space, usePalette } from './theme';
+import { haptic } from './haptics';
+import { palette, shadow, type } from './theme';
 
-type Offer = { actionIds: string[]; message: string; onUndone?: () => void };
-type UndoApi = { offerUndo: (offer: Offer) => void };
+type Toast = { message: string; actionIds?: string[]; onUndone?: () => void };
+type ToastApi = {
+  /** A short note at the bottom of the screen, with Undo when ids are given. */
+  toast: (toast: Toast) => void;
+  /** Kept for screens written before the redesign. */
+  offerUndo: (offer: { actionIds: string[]; message: string; onUndone?: () => void }) => void;
+};
 
-const UndoContext = createContext<UndoApi>({ offerUndo: () => {} });
-const VISIBLE_MS = 6000;
+const ToastContext = createContext<ToastApi>({ toast: () => {}, offerUndo: () => {} });
+const VISIBLE_MS = 5000;
 
 /**
  * Every change Cal makes comes with Undo (J's rule: direct asks run right
  * away, and Undo is the safety net instead of "are you sure?").
  */
 export function UndoProvider({ children }: { children: ReactNode }) {
-  const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const [offer, setOffer] = useState<Offer | null>(null);
+  const [current, setCurrent] = useState<Toast | null>(null);
   const [status, setStatus] = useState<'idle' | 'working' | 'failed'>('idle');
+  const y = useState(() => new Animated.Value(140))[0];
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const offerUndo = useCallback((next: Offer) => {
-    if (!next.actionIds.length) return;
-    setOffer(next);
+  const toast = useCallback((next: Toast) => {
+    setCurrent(next);
     setStatus('idle');
   }, []);
 
   useEffect(() => {
-    if (!offer || status === 'working') return;
-    timer.current = setTimeout(() => setOffer(null), VISIBLE_MS);
+    Animated.spring(y, { toValue: current ? 0 : 140, useNativeDriver: true, speed: 16, bounciness: 6 }).start();
+    if (!current || status === 'working') return;
+    timer.current = setTimeout(() => setCurrent(null), VISIBLE_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [offer, status]);
+  }, [current, status, y]);
 
   async function undo() {
-    if (!offer) return;
+    if (!current?.actionIds?.length) return;
     setStatus('working');
+    haptic.tap();
     try {
       // Newest first, so a chain of changes unwinds in order.
-      for (const id of [...offer.actionIds].reverse()) {
+      for (const id of [...current.actionIds].reverse()) {
         await api(`/api/actions/${id}/undo`, { method: 'POST' });
       }
-      offer.onUndone?.();
-      setOffer(null);
+      brain.play(['nope', 0]);
+      current.onUndone?.();
+      setCurrent({ message: 'Undone' });
       setStatus('idle');
     } catch {
       setStatus('failed');
     }
   }
 
+  const offerUndo = useCallback((offer: { actionIds: string[]; message: string; onUndone?: () => void }) => {
+    if (offer.actionIds.length) toast(offer);
+  }, [toast]);
+
+  const canUndo = !!current?.actionIds?.length;
   return (
-    <UndoContext.Provider value={{ offerUndo }}>
+    <ToastContext.Provider value={{ toast, offerUndo }}>
       {children}
-      {offer && (
-        <View
-          accessibilityLiveRegion="polite"
-          style={[styles.toast, { bottom: insets.bottom + 136, backgroundColor: palette.text }]}>
-          <Text style={[styles.message, { color: palette.background }]} numberOfLines={2}>
-            {status === 'failed' ? "Couldn't undo that. Try again." : offer.message}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={undo} disabled={status === 'working'} hitSlop={8}>
-            <Text style={[styles.action, { color: palette.accentSoft }]}>{status === 'working' ? 'Undoing…' : 'Undo'}</Text>
+      <Animated.View
+        pointerEvents={current ? 'auto' : 'none'}
+        accessibilityLiveRegion="polite"
+        style={[styles.toast, { bottom: insets.bottom + 108, transform: [{ translateY: y }], opacity: current ? 1 : 0 }]}>
+        <Text style={[type.strong, styles.message]} numberOfLines={2}>
+          {status === 'failed' ? "Couldn't undo that. Try again." : current?.message}
+        </Text>
+        {canUndo ? (
+          <Pressable accessibilityRole="button" onPress={undo} disabled={status === 'working'} hitSlop={10} style={styles.undo}>
+            <Text style={[type.strong, { color: palette.text }]}>{status === 'working' ? 'Undoing…' : 'Undo'}</Text>
           </Pressable>
-        </View>
-      )}
-    </UndoContext.Provider>
+        ) : null}
+      </Animated.View>
+    </ToastContext.Provider>
   );
 }
 
 export function useUndo() {
-  return useContext(UndoContext);
+  return useContext(ToastContext);
 }
 
 const styles = StyleSheet.create({
   toast: {
-    position: 'absolute',
-    left: space.lg,
-    right: space.lg,
-    borderRadius: radius.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
+    position: 'absolute', left: 16, right: 16, minHeight: 60, borderRadius: 30,
+    backgroundColor: palette.text, paddingLeft: 22, paddingRight: 8, paddingVertical: 8,
+    flexDirection: 'row', alignItems: 'center', gap: 12, ...shadow.float,
   },
-  message: { flex: 1, fontSize: 14 },
-  action: { fontSize: 15, fontWeight: '700' },
+  message: { flex: 1, color: palette.white },
+  undo: { height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center' },
 });

@@ -53,3 +53,38 @@ def test_alert_policy_matches_decision():
     assert proactive.ALERT_POLICY["conflict"] == proactive.INSTANT
     assert proactive.ALERT_POLICY["deadline_risk"] == proactive.INSTANT
     assert proactive.ALERT_POLICY["free_evening"] == proactive.BRIEF
+
+
+def at(hour, minute=0):
+    return datetime(2026, 12, 18, hour, minute, tzinfo=ZoneInfo(TZ))
+
+
+DAY = [
+    event("Design review", "2026-12-18T10:00:00-05:00", "2026-12-18T10:45:00-05:00"),
+    event("Dentist", "2026-12-18T15:00:00-05:00", "2026-12-18T15:30:00-05:00", location="12 King St"),
+]
+
+
+def test_dado_sleeps_in_quiet_hours_and_gets_drowsy_before():
+    assert proactive.dado_moment(DAY, [], at(7, 30), TZ)["mood"] == "sleep"
+    assert proactive.dado_moment(DAY, [], at(20, 15), TZ)["mood"] == "drowsy"
+    assert proactive.dado_moment(DAY, [], at(23), TZ, quiet_start="23:30", quiet_end="07:00")["mood"] == "drowsy"
+
+
+def test_dado_follows_the_day():
+    assert proactive.dado_moment(DAY, [], at(8, 30), TZ, "Mia Chen")["line"] == "Morning, Mia!"
+    assert proactive.dado_moment(DAY, [], at(9, 50), TZ)["mood"] == "ready"
+    focus = proactive.dado_moment(DAY, [], at(10, 10), TZ)
+    assert (focus["mood"], focus["line"], focus["next_event"]["now"]) == ("focus", "Shh, Design review", True)
+    assert proactive.dado_moment(DAY, [], at(14, 52), TZ)["mood"] == "run"  # has a place to go
+    idle = proactive.dado_moment(DAY, [], at(12), TZ)
+    assert idle["mood"] is None and idle["next_event"]["label"] == "Dentist at 3:00"
+
+
+def test_dado_cheers_when_every_todo_is_done_and_warns_on_clash():
+    tasks = [{"id": "a", "title": "A", "status": "done", "due_at": "2026-12-18T17:00:00-05:00"},
+             {"id": "b", "title": "B", "status": "done", "due_at": "2026-12-18T19:00:00-05:00"}]
+    happy = proactive.dado_moment(DAY, tasks, at(16), TZ)
+    assert happy["mood"] == "happy" and happy["todo"] == {"done": 2, "total": 2, "left": 0}
+    clash = DAY + [event("Haircut", "2026-12-18T15:15:00-05:00", "2026-12-18T16:00:00-05:00")]
+    assert proactive.dado_moment(clash, [], at(12), TZ)["mood"] == "clash"
