@@ -1,0 +1,55 @@
+# Cal for iPhone
+
+Expo (SDK 58) app in the "fresh greens, yellow Dado" design: Chat (Dado's
+home), To-do, Calendar and Me tabs, a full-screen chat with Dado, and an
+Inbox sheet. It talks to the FastAPI backend in `../../backend`.
+
+Dado lives in `src/components/dado`: three sprite sheets in `assets/dado`
+(gaze, expressions, tap reaction) and a small "brain" that picks the pose.
+Home asks `/api/home` every minute for Dado's mood (asleep in quiet hours,
+ready before an event, quiet during one, happy when every to-do is done).
+
+## Run it
+
+1. Apply `supabase/migrations/202612180001_unified_store.sql` and then
+   `202612200001_dado_settings.sql` to your Supabase project (SQL editor or
+   `supabase db push`).
+2. Start the backend from the project root:
+   `.venv/bin/python -m uvicorn chatbot:app --app-dir backend --host 0.0.0.0 --port 8000 --reload`
+3. Copy `.env.example` to `.env` here and fill it in. On a real iPhone,
+   `EXPO_PUBLIC_API_URL` must be your Mac's LAN address (for example
+   `http://192.168.1.20:8000`), not `localhost`.
+4. `npm install`, then `npx expo start` and open it in Expo Go.
+
+Expo Go is enough for sign-in, Home, To-do, Calendar, Inbox and the chat.
+
+## Sign-in
+
+There is one sign-in screen for new and returning people: Apple, Google, or a
+6-digit code sent to a phone number or email. In Supabase (Authentication):
+
+- Email: in Email Templates, add `{{ .Token }}` to both "Magic Link" and
+  "Confirm signup" so the email carries the code.
+- Phone: turn on the Phone provider with an SMS service such as Twilio.
+- Apple: turn on the Apple provider and add `host.exp.Exponent` (Expo Go)
+  and your bundle id as client ids.
+- Redirect URLs: `exp://**` and `cal://auth-callback` (for Google).
+
+## Connecting Google from the app
+
+Google's iOS sign-in returns to the app through a URL scheme, which Expo Go
+can't register, so this part needs a development build:
+
+1. Google Cloud console > APIs & Services > Credentials > Create OAuth client
+   ID > **iOS**. Use the bundle id from `app.config.ts` (`IOS_BUNDLE_ID`, or
+   change the default to one you own).
+2. Put the client id in `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` here and in
+   `GOOGLE_IOS_CLIENT_ID` in the root `.env` (and on Render).
+3. `npx expo run:ios` (needs Xcode), or `npx eas-cli@latest build --profile development --platform ios`.
+
+While the OAuth consent screen is in Testing, add each Google account you
+connect as a test user.
+
+## Checks
+
+`npm run typecheck` and `npx expo lint`.

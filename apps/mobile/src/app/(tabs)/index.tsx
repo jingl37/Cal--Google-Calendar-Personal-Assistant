@@ -1,0 +1,142 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Animated, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { brain } from '@/components/dado/brain';
+import { Dado } from '@/components/dado/dado';
+import { useTalkToDado } from '@/components/tab-bar';
+import { Tap } from '@/components/ui';
+import { query } from '@/lib/api';
+import { deviceTimeZone } from '@/lib/time';
+import type { Home } from '@/lib/types';
+import { palette, shadow, type } from '@/lib/theme';
+import { useApi } from '@/lib/use-api';
+
+const REFRESH_MS = 60_000;
+
+/**
+ * Home is Dado's room. Dado's pose follows your day (asleep in quiet hours,
+ * perking up before an event, quiet during one) and thought bubbles lead to
+ * your to-dos, your next event and anything waiting for you. Tap Dado to talk.
+ */
+export default function HomeScreen() {
+  const { width, height } = useWindowDimensions();
+  const home = useApi<Home>(`/api/home${query({ timezone: deviceTimeZone() })}`);
+  const { reacting, talk } = useTalkToDado();
+  const { reload } = home;
+  const today = new Date();
+  const size = Math.min(350, width - 40, height * 0.42);
+  const data = home.data;
+
+  useFocusEffect(useCallback(() => {
+    const id = setInterval(reload, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [reload]));
+
+  const hello = data ? `${data.greeting} ${data.brief}` : undefined;
+  const todoText = data && data.todo.total > 0
+    ? data.todo.left === 0 ? 'All to\u2011dos done!' : `${data.todo.left} to\u2011do${data.todo.left === 1 ? '' : 's'} left`
+    : null;
+  const eventText = data?.next_event?.label ?? (data && !data.google_connected ? 'Connect your calendar' : null);
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: palette.background }}>
+      <View style={styles.header}>
+        <Text style={[type.body, { fontSize: 20, color: palette.textMuted }]}>
+          {today.toLocaleDateString([], { weekday: 'long' })}
+        </Text>
+        <Text accessibilityRole="header" style={[type.hero, { color: palette.text }]}>
+          {today.toLocaleDateString([], { month: 'long', day: 'numeric' })}
+        </Text>
+      </View>
+
+      <View style={styles.stage}>
+        <View style={styles.bubbles}>
+          {todoText && !reacting && (
+            <Bubble size={108} delay={0} tail="right" label={todoText} onPress={() => router.navigate('/todo')}
+              style={{ left: 20, top: 0 }} />
+          )}
+          {eventText && !reacting && (
+            <Bubble size={128} delay={800} tail="left" label={eventText}
+              onPress={() => router.navigate(data?.google_connected ? '/calendar' : '/me')}
+              style={{ right: 22, top: -4 }} />
+          )}
+        </View>
+
+        <Tap onPress={() => talk({ hello })} label="Talk to Dado" hint="Opens the chat"
+          style={{ width: size, height: size, alignSelf: 'center', marginTop: 96 }}>
+          <Dado size={size} mood={data?.mood ?? null} reacting={reacting} />
+        </Tap>
+
+        <View style={styles.footer}>
+          {data && data.alerts > 0 && !reacting ? (
+            <Drift delay={1200}>
+              <Tap onPress={() => router.push('/inbox')} label={`${data.alerts} things need you`} style={[styles.pill, { backgroundColor: palette.lime }]}>
+                <Text style={styles.pillText}>{data.alerts === 1 ? '1 thing needs you' : `${data.alerts} things need you`}</Text>
+              </Tap>
+            </Drift>
+          ) : <View />}
+          {!reacting && (
+            <Drift delay={400}>
+              <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={styles.pill}>
+                <Text style={styles.pillText}>{home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me to talk'}</Text>
+                <View style={[styles.dot, { left: 4, top: -8, width: 18, height: 18 }]} />
+                <View style={[styles.dot, { left: -10, top: -20, width: 10, height: 10 }]} />
+              </Tap>
+            </Drift>
+          )}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** Gently bob up and down, like the bubbles in the design. */
+function Drift({ delay, children }: { delay: number; children: React.ReactNode }) {
+  const y = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (brain.still) return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(y, { toValue: -7, duration: 2200, delay, useNativeDriver: true }),
+      Animated.timing(y, { toValue: 0, duration: 2200, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [delay, y]);
+  return <Animated.View style={{ transform: [{ translateY: y }] }}>{children}</Animated.View>;
+}
+
+function Bubble({ size, label, onPress, style, delay, tail }: {
+  size: number;
+  label: string;
+  onPress: () => void;
+  style: StyleProp<ViewStyle>;
+  delay: number;
+  tail: 'left' | 'right';
+}) {
+  return (
+    <View style={[{ position: 'absolute' }, style]}>
+      <Drift delay={delay}>
+        <Tap onPress={onPress} label={label}
+          style={[styles.bubble, { width: size, height: size, borderRadius: size / 2 }]}>
+          <Text style={styles.bubbleText} numberOfLines={4}>{label}</Text>
+          <View style={[styles.dot, { width: 18, height: 18, bottom: -8 }, tail === 'right' ? { right: 0 } : { left: 2 }]} />
+          <View style={[styles.dot, { width: 10, height: 10, bottom: -22 }, tail === 'right' ? { right: -12 } : { left: -10 }]} />
+        </Tap>
+      </Drift>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { alignItems: 'center', paddingTop: 24 },
+  stage: { flex: 1 },
+  bubbles: { position: 'absolute', left: 0, right: 0, top: 8, height: 140, zIndex: 2 },
+  bubble: { backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, ...shadow.float },
+  bubbleText: { ...type.strong, fontWeight: '700', fontSize: 15, lineHeight: 19, color: palette.text, textAlign: 'center' },
+  dot: { position: 'absolute', borderRadius: 18, backgroundColor: palette.surface },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 26, marginTop: 8 },
+  pill: { height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', ...shadow.float },
+  pillText: { ...type.strong, fontWeight: '700', fontSize: 17, color: palette.text },
+});

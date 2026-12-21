@@ -1,4 +1,17 @@
-# Calendar Assistant backend
+# Cal backend
+
+FastAPI app. `chatbot.py` is the entry point (`uvicorn chatbot:app`); each
+area of the API lives in `routes/`.
+
+| Module | What it does |
+| --- | --- |
+| `accounts.py` | Connected Google accounts, encrypted tokens, calendar lists |
+| `calendar_assist.py` | Google Calendar reads/writes across every account; the agent's tools |
+| `store.py` | Cal's own tasks, events, inbox and the action log behind Undo |
+| `proactive.py` | Plain rules for the morning brief, conflicts and deadlines at risk |
+| `guardrails.py` | Conflict and preference checks before a write |
+| `schedule_import.py` | Class-schedule image/PDF to weekly classes |
+| `llm.py` | Meta Muse client (OpenAI-compatible), retry/fallback and the agent's tool loop |
 
 From the project root, start the API server with:
 
@@ -6,10 +19,13 @@ From the project root, start the API server with:
 .venv/bin/python -m uvicorn chatbot:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
 ```
 
-Then start the frontend in a second terminal:
+Then start the web frontend (`cd frontend && npm run dev`) or the iPhone app
+(see `apps/mobile/README.md`).
 
-```bash
-cd frontend && npm run dev
-```
+Run the tests from `backend/`: `python -m pytest`. They use in-memory fakes
+for Supabase and Google, so they need no keys or network.
 
-The frontend proxies `/api` requests to the backend on port 8000. Confirm that the API is available at `http://127.0.0.1:8000/test` before trying the chat UI.
+Before deploying this version, apply
+`supabase/migrations/202612180001_unified_store.sql`. It copies each existing
+Google connection into the new `calendar_accounts` table, so nobody has to
+reconnect.

@@ -109,8 +109,12 @@ async def get_profile(user: AuthUser) -> dict:
     return rows[0]
 
 
+PROFILE_FIELDS = ("display_name", "timezone", "role", "facts", "morning_brief_time", "onboarded",
+                  "dado_voice", "reminders", "quiet_start", "quiet_end")
+
+
 async def save_profile(user: AuthUser, values: dict) -> dict:
-    allowed = {key: values[key] for key in ("display_name", "timezone", "role", "facts") if key in values}
+    allowed = {key: values[key] for key in PROFILE_FIELDS if key in values}
     rows = await rest(
         user,
         "POST",
