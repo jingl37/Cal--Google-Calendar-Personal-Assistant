@@ -1,18 +1,37 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, type ViewInstance, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { brain, POSES, type Pose } from './brain';
 
-const GAZE = require('../../../assets/dado/gaze.webp');
-const EXPR = require('../../../assets/dado/expr.webp');
-const REACT = require('../../../assets/dado/react.webp');
-
-// The sheets keep the part of each 480 px render cell that Dado ever covers.
+// Each sheet keeps the part of a 480 px render cell that Dado covers in it
+// (crop = [x, y, w, h] on that 480 px grid, whatever the file's resolution).
+type Sheet = { source: number; cols: number; rows: number; crop: readonly [number, number, number, number] };
 const CELL = 480;
-const CROP = { x: 12, y: 50, w: 428, h: 384 };
-const SHEETS = { gaze: [9, 7], expr: [8, 8], react: [6, 4] } as const;
+const OLD_CROP = [12, 50, 428, 384] as const;
+
+// Small sheets: enough for the corner button and the chat header.
+const SMALL = {
+  gaze: { source: require('../../../assets/dado/gaze.webp'), cols: 9, rows: 7, crop: OLD_CROP },
+  expr: [{ source: require('../../../assets/dado/expr.webp'), cols: 8, rows: 8, crop: OLD_CROP }],
+  react: { source: require('../../../assets/dado/react.webp'), cols: 6, rows: 4, crop: OLD_CROP },
+};
+// Sharp sheets, rendered at 960 px (see cube/hd.py), for a big Dado. Each
+// expression is its own file so only the one on screen is decoded.
+const HD_EXPR = [8, 50, 432, 384] as const;
+const HD = {
+  gaze: { source: require('../../../assets/dado/hd/gaze.webp'), cols: 9, rows: 7, crop: [8, 114, 394, 312] as const },
+  expr: [
+    require('../../../assets/dado/hd/expr-0.webp'), require('../../../assets/dado/hd/expr-1.webp'),
+    require('../../../assets/dado/hd/expr-2.webp'), require('../../../assets/dado/hd/expr-3.webp'),
+    require('../../../assets/dado/hd/expr-4.webp'), require('../../../assets/dado/hd/expr-5.webp'),
+    require('../../../assets/dado/hd/expr-6.webp'), require('../../../assets/dado/hd/expr-7.webp'),
+  ].map((source) => ({ source, cols: 8, rows: 1, crop: HD_EXPR })),
+  react: { source: require('../../../assets/dado/hd/react.webp'), cols: 6, rows: 4, crop: [10, 100, 420, 328] as const },
+};
+/** From this size up the small sheets would be stretched and look soft. */
+const HD_FROM = 120;
 const TICK_MS = 40;
 const REACT_MS = 1600;
 
@@ -29,12 +48,31 @@ export function Dado({ size, mood = null, reacting = false, style }: {
   reacting?: boolean;
   style?: ViewStyle;
 }) {
-  const cellSize = (size * 4) / 3;
-  const scale = cellSize / CELL;
-  const w = CROP.w * scale;
-  const h = CROP.h * scale;
-  const left = -size / 6 + CROP.x * scale;
-  const top = -size / 6 + CROP.y * scale;
+  const hd = size >= HD_FROM;
+  const set = hd ? HD : SMALL;
+  const scale = (size * 4) / 3 / CELL;
+  // The box every layer sits in: the expression crop, which is the largest.
+  const [ox, oy, ow, oh] = set.expr[0].crop;
+  const left = -size / 6 + ox * scale;
+  const top = -size / 6 + oy * scale;
+  const frame = (s: Sheet) => ({
+    left: (s.crop[0] - ox) * scale, top: (s.crop[1] - oy) * scale, w: s.crop[2] * scale, h: s.crop[3] * scale,
+  });
+  const fg = frame(set.gaze);
+  const fe = frame(set.expr[0]);
+  const fr = frame(set.react);
+
+  // With the sharp sheets, the expression on screen is one file: which one is
+  // loaded, and which one Dado has asked for.
+  const [exprFile, setExprFile] = useState(0);
+  const exprReady = useRef(hd ? -1 : 0);
+  const exprWanted = useRef(0);
+  const exprAt = (row: number) => {
+    if (!hd) return true;
+    if (exprReady.current === row) return true;
+    if (exprWanted.current !== row) { exprWanted.current = row; setExprFile(row); }
+    return false;
+  };
 
   const gaze = useSharedValue({ x: 4, y: 2 });
   const expr = useSharedValue({ x: 0, y: 0 });
@@ -82,15 +120,15 @@ export function Dado({ size, mood = null, reacting = false, style }: {
       const drowsy = name === 'drowsy';
 
       if (brain.still) {
-        b.row = pose ? pose[0] : -1;
+        b.row = pose && exprAt(pose[0]) ? pose[0] : -1;
         b.f = pose ? (name === 'nope' ? 0 : Math.max(0, pose[1])) : 0;
       } else if (b.row >= 0 && (!pose || pose[0] !== b.row)) {
         // Leave a pose by playing it backwards (run and nope just cut).
         if (b.row === 4 || b.row === 7) b.row = -1;
         else if (--b.f < 0) b.row = -1;
       } else if (pose && b.row < 0) {
-        b.row = pose[0];
-        b.f = 0;
+        // Wait on the gaze pose until this expression's file is ready.
+        if (exprAt(pose[0])) { b.row = pose[0]; b.f = 0; }
       } else if (pose) {
         if (pose[1] < 0) { if (b.n % 2) b.f = (b.f + 1) % 8; }
         else if (b.f !== pose[1]) b.f += b.f < pose[1] ? 1 : -1;
@@ -123,7 +161,7 @@ export function Dado({ size, mood = null, reacting = false, style }: {
       if (key === b.key) return;
       b.key = key;
       if (b.row >= 0) {
-        expr.value = { x: b.f, y: b.row };
+        expr.value = { x: b.f, y: hd ? 0 : b.row };
         layer.value = 'expr';
       } else {
         gaze.value = { x: col, y: row };
@@ -131,19 +169,20 @@ export function Dado({ size, mood = null, reacting = false, style }: {
       }
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [reacting, gaze, expr, layer, breathe]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reacting, gaze, expr, layer, breathe, hd]);
 
+  const gazeShow = useAnimatedStyle(() => ({ opacity: layer.value === 'gaze' ? 1 : 0 }));
   const gazeStyle = useAnimatedStyle(() => ({
-    opacity: layer.value === 'gaze' ? 1 : 0,
-    transform: [{ translateX: -gaze.value.x * w }, { translateY: -gaze.value.y * h }],
+    transform: [{ translateX: -gaze.value.x * fg.w }, { translateY: -gaze.value.y * fg.h }],
   }));
+  const exprShow = useAnimatedStyle(() => ({ opacity: layer.value === 'expr' ? 1 : 0 }));
   const exprStyle = useAnimatedStyle(() => ({
-    opacity: layer.value === 'expr' ? 1 : 0,
-    transform: [{ translateX: -expr.value.x * w }, { translateY: -expr.value.y * h }],
+    transform: [{ translateX: -expr.value.x * fe.w }, { translateY: -expr.value.y * fe.h }],
   }));
+  const reactShow = useAnimatedStyle(() => ({ opacity: layer.value === 'react' ? 1 : 0 }));
   const reactStyle = useAnimatedStyle(() => ({
-    opacity: layer.value === 'react' ? 1 : 0,
-    transform: [{ translateX: -react.value.x * w }, { translateY: -react.value.y * h }],
+    transform: [{ translateX: -react.value.x * fr.w }, { translateY: -react.value.y * fr.h }],
   }));
   const body = useAnimatedStyle(() => ({
     transform: [{ scaleX: 1 - (breathe.value - 1) * 0.45 }, { scaleY: breathe.value }],
@@ -152,14 +191,19 @@ export function Dado({ size, mood = null, reacting = false, style }: {
   return (
     <View ref={view} pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants"
       style={[{ width: size, height: size }, style]}>
-      <Animated.View style={[{ position: 'absolute', left, top, width: w, height: h, overflow: 'hidden', transformOrigin: '50% 84%' }, body]}>
+      <Animated.View style={[{ position: 'absolute', left, top, width: ow * scale, height: oh * scale, transformOrigin: '50% 84%' }, body]}>
         {(['gaze', 'expr', 'react'] as const).map((name) => {
-          const [cols, rows] = SHEETS[name];
-          const source = name === 'gaze' ? GAZE : name === 'expr' ? EXPR : REACT;
+          const sheet: Sheet = name === 'gaze' ? set.gaze : name === 'expr' ? set.expr[hd ? exprFile : 0] : set.react;
+          const f = name === 'gaze' ? fg : name === 'expr' ? fe : fr;
           const animated = name === 'gaze' ? gazeStyle : name === 'expr' ? exprStyle : reactStyle;
+          const file = exprFile;
           return (
-            <Animated.View key={name} style={[{ position: 'absolute', left: 0, top: 0, width: w * cols, height: h * rows }, animated]}>
-              <Image source={source} style={{ width: w * cols, height: h * rows }} contentFit="fill" cachePolicy="memory" />
+            <Animated.View key={name} style={[{ position: 'absolute', left: f.left, top: f.top, width: f.w, height: f.h, overflow: 'hidden' }, name === 'gaze' ? gazeShow : name === 'expr' ? exprShow : reactShow]}>
+              <Animated.View style={[{ width: f.w * sheet.cols, height: f.h * sheet.rows }, animated]}>
+                <Image source={sheet.source} style={{ width: f.w * sheet.cols, height: f.h * sheet.rows }}
+                  contentFit="fill" cachePolicy="memory" transition={0}
+                  onLoad={name === 'expr' ? () => { exprReady.current = file; } : undefined} />
+              </Animated.View>
             </Animated.View>
           );
         })}

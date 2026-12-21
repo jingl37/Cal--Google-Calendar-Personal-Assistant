@@ -76,46 +76,32 @@ export async function signInWithApple(): Promise<SignInResult> {
   }
 }
 
-/** Accepts "(416) 555-0134" or "+1 416 555 0134"; assumes +1 without a country code. */
-export function normalizePhone(input: string): string | null {
-  const digits = input.replace(/[^\d+]/g, '');
-  if (digits.startsWith('+')) return /^\+\d{8,15}$/.test(digits) ? digits : null;
-  if (/^\d{10}$/.test(digits)) return `+1${digits}`;
-  if (/^1\d{10}$/.test(digits)) return `+${digits}`;
-  return null;
+export type FieldError = { field: 'name' | 'email' | 'password'; message: string };
+
+/** Sign in with an email and password. Problems come back on the field they belong to. */
+export async function signInWithPassword(email: string, password: string): Promise<SignInResult | FieldError> {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  return error ? fieldError(error.message) : { ok: true };
 }
 
-export type Contact = { kind: 'phone' | 'email'; value: string };
-
-/** Read "Phone or email" as one or the other, or null if it is neither yet. */
-export function parseContact(input: string): Contact | null {
-  const text = input.trim();
-  if (text.includes('@')) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? { kind: 'email', value: text.toLowerCase() } : null;
-  const phone = normalizePhone(text);
-  return phone ? { kind: 'phone', value: phone } : null;
+/** Create an account. If Supabase wants the email confirmed first, say so on the email field. */
+export async function createAccount(name: string, email: string, password: string): Promise<SignInResult | FieldError> {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password,
+    options: { data: { full_name: name.trim() } },
+  });
+  if (error) return fieldError(error.message);
+  if (!data.session) return { field: 'email', message: 'Confirm it from your inbox' };
+  return { ok: true };
 }
 
-/**
- * One way in for everyone: a one-time code by text or email. New people get
- * an account, returning people sign in, so there is no separate sign-up.
- */
-export async function sendCode(contact: Contact): Promise<SignInResult> {
-  const { error } = contact.kind === 'phone'
-    ? await supabase.auth.signInWithOtp({ phone: contact.value })
-    : await supabase.auth.signInWithOtp({ email: contact.value, options: { shouldCreateUser: true } });
-  return error ? { ok: false, message: friendly(error.message) } : { ok: true };
-}
-
-export async function verifyCode(contact: Contact, token: string): Promise<SignInResult> {
-  const { error } = contact.kind === 'phone'
-    ? await supabase.auth.verifyOtp({ phone: contact.value, token, type: 'sms' })
-    : await supabase.auth.verifyOtp({ email: contact.value, token, type: 'email' });
-  return error ? { ok: false, message: friendly(error.message) } : { ok: true };
-}
-
-function friendly(message: string): string {
-  if (/expired|invalid/i.test(message)) return "That code didn't work. Check it, or send a new one.";
-  if (/rate|security purposes/i.test(message)) return 'Too many tries. Wait a minute, then send a new code.';
-  if (/provider|sms|unsupported phone/i.test(message)) return "Text codes aren't set up yet. Use your email for now.";
-  return message;
+function fieldError(message: string): FieldError | SignInResult {
+  if (/invalid login|invalid credentials/i.test(message)) return { field: 'password', message: 'Wrong email or password' };
+  if (/not confirmed/i.test(message)) return { field: 'email', message: 'Confirm it from your inbox' };
+  if (/already registered|already exists/i.test(message)) return { field: 'email', message: 'Already has an account' };
+  if (/password/i.test(message) && /least|short|weak|characters/i.test(message)) return { field: 'password', message: 'Use 6 or more characters' };
+  if (/email/i.test(message) && /invalid|valid/i.test(message)) return { field: 'email', message: 'Check your email' };
+  if (/rate|security purposes|too many/i.test(message)) return { field: 'password', message: 'Wait a minute, then try again' };
+  return { ok: false, message };
 }

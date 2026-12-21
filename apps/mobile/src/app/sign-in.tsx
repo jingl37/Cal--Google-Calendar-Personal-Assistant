@@ -1,219 +1,300 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Animated, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { brain } from '@/components/dado/brain';
 import { Dado } from '@/components/dado/dado';
 import { AppleMark, GoogleMark } from '@/components/icons';
-import { Button, Notice, Tap } from '@/components/ui';
-import {
-  appleSignInAvailable, parseContact, sendCode, signInWithApple, signInWithGoogle, verifyCode,
-  type Contact, type SignInResult,
-} from '@/lib/auth';
+import { Notice, Tap } from '@/components/ui';
+import { createAccount, signInWithApple, signInWithGoogle, signInWithPassword, type FieldError, type SignInResult } from '@/lib/auth';
 import { missingConfig } from '@/lib/config';
 import { haptic } from '@/lib/haptics';
-import { palette, shadow, space, type } from '@/lib/theme';
+import { palette } from '@/lib/theme';
 
-type Message = { text: string; tone: 'muted' | 'danger' } | null;
+type Field = 'name' | 'email' | 'password';
+type Errors = Partial<Record<Field, string>>;
+
+const DADO = 304;
+const RED = '#B3261E';
 
 /**
- * One sign-in screen for new and returning people (no separate sign-up):
- * Apple, Google, or a code sent to a phone number or email. Dado watches
- * you type and covers its eyes while you enter the code.
+ * "Welcome back" and "Nice to meet you", as designed: email and password,
+ * Apple and Google, and a link between the two. Dado watches you type, gasps
+ * and covers its eyes for the password, and peeks when you tap Show.
  */
 export default function SignInScreen() {
-  const [contactText, setContactText] = useState('');
-  const [contact, setContact] = useState<Contact | null>(null);
-  const [code, setCode] = useState('');
-  const [showCode, setShowCode] = useState(false);
-  const [appleReady, setAppleReady] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  const insets = useSafeAreaInsets();
+  const [signup, setSignup] = useState(false);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const stage = useState(() => new Animated.Value(1))[0];
-  const contactInput = useRef<TextInputInstance>(null);
-  const codeInput = useRef<TextInputInstance>(null);
+  const room = useRef(DADO);
+  const field = useRef<Field | null>(null);
+  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const nameInput = useRef<TextInputInstance>(null);
+  const emailInput = useRef<TextInputInstance>(null);
+  const passInput = useRef<TextInputInstance>(null);
 
   useEffect(() => {
-    appleSignInAvailable().then(setAppleReady).catch(() => setAppleReady(false));
     brain.play(['newday', 1600]);
-    const shrink = (to: number) => Animated.spring(stage, { toValue: to, useNativeDriver: true, speed: 14, bounciness: 4 }).start();
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => shrink(0.62));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => shrink(1));
-    return () => {
-      show.remove();
-      hide.remove();
-      brain.watch(null);
-    };
-  }, [stage]);
+    return () => { clearTimeout(leaving.current); brain.watch(null); brain.rest(); };
+  }, []);
 
-  async function run(key: string, action: () => Promise<SignInResult>, after?: () => void) {
-    setBusy(key);
-    setMessage(null);
-    try {
-      const result = await action();
-      if (result.ok) {
-        haptic.success();
-        brain.play(['happy', 0]);
-        after?.();
-      } else if (!('cancelled' in result)) {
-        haptic.warn();
-        brain.play(['nope', 0]);
-        setMessage({ text: result.message, tone: 'danger' });
-      }
-    } finally {
-      setBusy(null);
-    }
+  // Dado fills the room between the title and the form (smaller on sign-up,
+  // as designed), and shrinks further when the keyboard takes space.
+  const fit = (to = room.current, isSignup = signup) => Animated.spring(stage, {
+    toValue: Math.max(0.3, Math.min(isSignup ? 0.76 : 1, to / DADO)), useNativeDriver: true, speed: 14, bounciness: 4,
+  }).start();
+
+  function clear(key: Field) {
+    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    setProblem(null);
   }
 
-  function watchTyping(input: TextInputInstance | null, length: number) {
+  function look(input: TextInputInstance | null, length: number) {
     input?.measureInWindow((x, y, width, height) => {
       brain.watch('text', { x: x + 24 + Math.min(length * 9, width - 70), y: y + height / 2 });
     });
   }
 
-  function sendTheCode() {
-    const parsed = parseContact(contactText);
-    if (!parsed) {
+  function typing(key: 'name' | 'email', input: TextInputInstance | null, length: number) {
+    clearTimeout(leaving.current);
+    field.current = key;
+    brain.rest();
+    look(input, length);
+  }
+
+  function secret() {
+    clearTimeout(leaving.current);
+    const was = field.current;
+    field.current = 'password';
+    brain.watch(null);
+    if (show) brain.play(['focus', 0]);
+    else if (was !== 'password') brain.play(['gasp', 620], ['cover', 0]);
+  }
+
+  function away() {
+    clearTimeout(leaving.current);
+    leaving.current = setTimeout(() => { field.current = null; brain.watch(null); brain.rest(); }, 160);
+  }
+
+  function peek() {
+    clearTimeout(leaving.current);
+    const next = !show;
+    field.current = 'password';
+    setShow(next);
+    brain.play([next ? 'focus' : 'cover', 0]);
+    passInput.current?.focus();
+  }
+
+  function swap() {
+    clearTimeout(leaving.current);
+    field.current = null;
+    brain.watch(null);
+    const next = !signup;
+    setSignup(next);
+    setErrors({});
+    setProblem(null);
+    fit(room.current, next);
+    brain.play([next ? 'ready' : 'newday', 1600]);
+  }
+
+  function finish(result: SignInResult | FieldError) {
+    if ('field' in result) {
+      haptic.warn();
       brain.play(['nope', 0]);
-      setMessage({ text: 'Enter a phone number like (416) 555-0134, or an email address.', tone: 'danger' });
+      setErrors({ [result.field]: result.message });
+    } else if (result.ok) {
+      haptic.success();
+      brain.play(['happy', 0]);
+    } else if (!('cancelled' in result)) {
+      haptic.warn();
+      brain.play(['nope', 0]);
+      setProblem(result.message);
+    }
+  }
+
+  async function submit() {
+    clearTimeout(leaving.current);
+    field.current = null;
+    brain.watch(null);
+    const next: Errors = {
+      name: signup && !name.trim() ? 'Add your name' : undefined,
+      email: !/.@./.test(email) ? 'Add your email' : undefined,
+      password: !password ? 'Add your password' : undefined,
+    };
+    setErrors(next);
+    setProblem(null);
+    if (next.name || next.email || next.password) {
+      haptic.warn();
+      brain.play(['nope', 0]);
       return;
     }
-    run('send', () => sendCode(parsed), () => {
-      setContact(parsed);
-      setCode('');
-      setMessage({ text: parsed.kind === 'phone' ? `We texted a code to ${parsed.value}.` : `We emailed a code to ${parsed.value}.`, tone: 'muted' });
-      setTimeout(() => codeInput.current?.focus(), 300);
-    });
+    setBusy(true);
+    try {
+      finish(await (signup ? createAccount(name, email, password) : signInWithPassword(email, password)));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function onCodeFocus() {
-    // Dado gasps, then politely covers its eyes. Show the code and it peeks.
-    if (showCode) brain.play(['focus', 0]);
-    else brain.play(['gasp', 620], ['cover', 0]);
+  async function social(action: () => Promise<SignInResult>) {
+    if (busy) return;
+    haptic.tap();
+    setProblem(null);
+    setBusy(true);
+    try {
+      finish(await action());
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function togglePeek() {
-    const next = !showCode;
-    setShowCode(next);
-    brain.play([next ? 'focus' : 'cover', 0]);
-    codeInput.current?.focus();
-  }
-
-  const title = contact ? (contact.kind === 'phone' ? 'Check your texts' : 'Check your email') : "Hi, I'm Dado";
+  const perk = () => { if (!field.current) brain.play(['ready', 700]); };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }}>
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Text accessibilityRole="header" style={[styles.title]}>{title}</Text>
-        <Text style={[type.body, styles.subtitle]}>
-          {contact ? 'Type the 6-digit code. I won\u2019t look.' : 'Your calendars, to-dos and plans, all in one place.'}
+        <Text accessibilityRole="header" style={[styles.title, { marginTop: Math.max(insets.top, 20) + 6 }]}>
+          {signup ? 'Nice to meet you' : 'Welcome back'}
         </Text>
 
-        <Pressable accessibilityLabel="Dado" onPress={() => { haptic.tap(); brain.play(['happy', 1100]); }} style={styles.stageWrap}>
+        <View style={styles.stage} onLayout={(e) => { room.current = e.nativeEvent.layout.height; fit(); }}>
           <Animated.View style={{ transform: [{ scale: stage }], transformOrigin: '50% 0%' }}>
-            <Dado size={260} />
+            <Dado size={DADO} />
           </Animated.View>
-        </Pressable>
+        </View>
 
-        <View style={styles.bottom}>
+        <View style={[styles.form, { paddingBottom: Math.max(insets.bottom - 12, 16) }]}>
           {missingConfig.length > 0 && (
             <Notice tone="danger" text={`Missing settings: ${missingConfig.join(', ')}. Add them to apps/mobile/.env and restart Expo.`} />
           )}
 
-          {!contact ? (
+          {signup && (
             <>
-              <Text nativeID="contactLabel" style={styles.label}>Phone or email</Text>
+              <Label text="Name" error={errors.name} />
               <TextInput
-                ref={contactInput}
-                accessibilityLabelledBy="contactLabel"
-                accessibilityLabel="Phone or email"
-                value={contactText}
-                onChangeText={(text) => { setContactText(text); watchTyping(contactInput.current, text.length); }}
-                onFocus={() => watchTyping(contactInput.current, contactText.length)}
-                onBlur={() => brain.watch(null)}
-                onSubmitEditing={sendTheCode}
-                placeholder="(416) 555-0134 or you@school.edu"
-                placeholderTextColor={palette.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                keyboardType="email-address"
-                textContentType="username"
-                returnKeyType="send"
+                ref={nameInput}
+                accessibilityLabel="Name"
+                value={name}
+                onChangeText={(t) => { setName(t); clear('name'); typing('name', nameInput.current, t.length); }}
+                onFocus={() => typing('name', nameInput.current, name.length)}
+                onBlur={away}
+                onSubmitEditing={() => emailInput.current?.focus()}
+                autoComplete="name"
+                textContentType="name"
+                returnKeyType="next"
+                submitBehavior="submit"
                 style={styles.input}
               />
-              <Button label="Text or email me a code" onPress={sendTheCode} busy={busy === 'send'} disabled={!contactText.trim()} style={{ marginTop: space.sm }} />
-              <View style={styles.orRow}>
-                <View style={styles.rule} />
-                <Text style={[type.small, { color: palette.textMuted }]}>or continue with</Text>
-                <View style={styles.rule} />
-              </View>
-              <View style={styles.socialRow}>
-                {appleReady && (
-                  <Tap label="Continue with Apple" onPress={() => run('apple', signInWithApple)} style={styles.social}>
-                    <AppleMark size={24} />
-                  </Tap>
-                )}
-                <Tap label="Continue with Google. This also connects Google Calendar." onPress={() => run('google', signInWithGoogle)} style={styles.social}>
-                  <GoogleMark size={24} />
-                </Tap>
-              </View>
-              <Text style={[type.caption, styles.fine]}>New here or coming back, it&apos;s the same. Google also brings in your Google Calendar.</Text>
-            </>
-          ) : (
-            <>
-              <Text nativeID="codeLabel" style={styles.label}>6-digit code</Text>
-              <View>
-                <TextInput
-                  ref={codeInput}
-                  accessibilityLabel="6-digit code"
-                  value={code}
-                  onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
-                  onFocus={onCodeFocus}
-                  onBlur={() => brain.rest()}
-                  onSubmitEditing={() => code.length === 6 && run('verify', () => verifyCode(contact, code))}
-                  secureTextEntry={!showCode}
-                  keyboardType="number-pad"
-                  autoComplete="one-time-code"
-                  textContentType="oneTimeCode"
-                  style={[styles.input, { paddingRight: 84, letterSpacing: 6, fontSize: 22 }]}
-                />
-                <Pressable accessibilityRole="button" onPress={togglePeek} style={styles.peek} hitSlop={6}>
-                  <Text style={[type.strong, { color: palette.text, fontSize: 16 }]}>{showCode ? 'Hide' : 'Show'}</Text>
-                </Pressable>
-              </View>
-              <Button label="Sign in" onPress={() => run('verify', () => verifyCode(contact, code))} busy={busy === 'verify'} disabled={code.length < 6} style={{ marginTop: space.sm }} />
-              <View style={styles.links}>
-                <Pressable accessibilityRole="button" onPress={() => { setContact(null); setMessage(null); brain.rest(); }} hitSlop={8} style={styles.link}>
-                  <Text style={styles.linkText}>Use a different {contact.kind === 'phone' ? 'number' : 'email'}</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => run('send', () => sendCode(contact), () => setMessage({ text: 'Sent a new code.', tone: 'muted' }))} hitSlop={8} style={styles.link}>
-                  <Text style={styles.linkText}>Send a new code</Text>
-                </Pressable>
-              </View>
             </>
           )}
-          {message ? <Notice text={message.text} tone={message.tone} style={{ textAlign: 'center' }} /> : null}
+
+          <Label text="Email" error={errors.email} />
+          <TextInput
+            ref={emailInput}
+            accessibilityLabel="Email"
+            value={email}
+            onChangeText={(t) => { setEmail(t); clear('email'); typing('email', emailInput.current, t.length); }}
+            onFocus={() => typing('email', emailInput.current, email.length)}
+            onBlur={away}
+            onSubmitEditing={() => passInput.current?.focus()}
+            placeholder="name@example.com"
+            placeholderTextColor={palette.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType={signup ? 'emailAddress' : 'username'}
+            returnKeyType="next"
+            submitBehavior="submit"
+            style={styles.input}
+          />
+
+          <Label text="Password" error={errors.password} />
+          <View>
+            <TextInput
+              ref={passInput}
+              accessibilityLabel="Password"
+              value={password}
+              onChangeText={(t) => { setPassword(t); clear('password'); secret(); }}
+              onFocus={secret}
+              onBlur={away}
+              onSubmitEditing={submit}
+              secureTextEntry={!show}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete={signup ? 'new-password' : 'current-password'}
+              textContentType={signup ? 'newPassword' : 'password'}
+              returnKeyType="go"
+              style={[styles.input, { paddingRight: 84 }]}
+            />
+            <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={peek} style={styles.peek}>
+              <Text style={styles.peekText}>{show ? 'Hide' : 'Show'}</Text>
+            </Pressable>
+          </View>
+
+          <Tap label={signup ? 'Create account' : 'Sign in'} onPress={submit} disabled={busy} style={[styles.button, busy && { opacity: 0.7 }]}>
+            <Text style={styles.buttonText}>{signup ? 'Create account' : 'Sign in'}</Text>
+          </Tap>
+
+          <View style={styles.socialRow}>
+            <Tap label="Continue with Apple" onPress={() => { perk(); social(signInWithApple); }} style={styles.social}>
+              <View style={{ marginTop: -3 }}><AppleMark size={24} /></View>
+            </Tap>
+            <Tap label="Continue with Google" onPress={() => { perk(); social(signInWithGoogle); }} style={styles.social}>
+              <GoogleMark size={24} />
+            </Tap>
+          </View>
+
+          {problem ? <Text role="alert" style={styles.problem}>{problem}</Text> : null}
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>{signup ? 'Have an account? ' : 'New here? '}</Text>
+            <Pressable accessibilityRole="button" onPress={swap} style={styles.swap}>
+              <Text style={styles.swapText}>{signup ? 'Sign in' : 'Create an account'}</Text>
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+function Label({ text, error }: { text: string; error?: string }) {
+  return (
+    <View style={styles.labelRow}>
+      <Text style={styles.label}>{text}</Text>
+      {error ? <Text role="alert" style={styles.error}>{error}</Text> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...type.title, fontSize: 38, color: palette.text, textAlign: 'center', marginTop: space.xl },
-  subtitle: { color: palette.textMuted, textAlign: 'center', marginTop: space.xs, paddingHorizontal: 32 },
-  stageWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 140 },
-  bottom: { paddingHorizontal: space.xl, paddingBottom: space.lg, gap: 7 },
-  label: { ...type.strong, fontSize: 15, color: palette.text, paddingHorizontal: 10 },
+  title: { fontSize: 38, lineHeight: 42, fontWeight: '700', letterSpacing: -1.14, color: palette.text, textAlign: 'center', paddingHorizontal: 24 },
+  stage: { flex: 1, alignItems: 'center', paddingTop: 8, overflow: 'visible', minHeight: 90 },
+  form: { paddingHorizontal: 20, gap: 7 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 },
+  label: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: palette.text },
+  error: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: RED },
   input: { height: 54, borderRadius: 27, paddingHorizontal: 22, backgroundColor: palette.surface, color: palette.text, fontSize: 17 },
   peek: { position: 'absolute', right: 8, top: 5, width: 68, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  orRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md },
-  rule: { flex: 1, height: 1, backgroundColor: palette.line },
-  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: space.lg, paddingTop: space.sm },
-  social: { width: 56, height: 56, borderRadius: 28, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', ...shadow.float },
-  fine: { color: palette.textMuted, textAlign: 'center', marginTop: space.sm, paddingHorizontal: space.lg },
-  links: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs },
-  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  linkText: { ...type.strong, fontSize: 16, color: palette.text, textDecorationLine: 'underline' },
+  peekText: { fontSize: 16, fontWeight: '600', color: palette.text },
+  button: { height: 58, marginTop: 8, borderRadius: 29, backgroundColor: palette.text, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 18, fontWeight: '600', color: palette.white },
+  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingTop: 10 },
+  social: {
+    width: 56, height: 56, borderRadius: 28, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#3C4628', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 3,
+  },
+  problem: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: RED, textAlign: 'center' },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  footerText: { fontSize: 16, color: palette.textMuted },
+  swap: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  swapText: { fontSize: 16, fontWeight: '700', color: palette.text, textDecorationLine: 'underline' },
 });
