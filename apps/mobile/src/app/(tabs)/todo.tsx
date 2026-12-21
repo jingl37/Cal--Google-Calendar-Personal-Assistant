@@ -117,7 +117,7 @@ export default function TodoScreen() {
   );
 
   return (
-    <Screen
+    <Screen column
       title="To-do"
       right={<RoundButton label="Add a to-do" onPress={() => { setAdding(true); setTimeout(() => input.current?.focus(), 50); }}><Icon name="plus" size={24} weight={2.6} /></RoundButton>}
       refreshControl={<RefreshControl refreshing={agenda.loading && !!agenda.data} onRefresh={reload} tintColor={palette.text} />}>

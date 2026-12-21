@@ -12,19 +12,20 @@ export class ApiError extends Error {
   }
 }
 
-/** Call the Cal backend as the signed-in user. */
+/** Call the Cal backend as the signed-in user. A FormData body goes up as a file upload. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {};
   if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  const form = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  if (init.body !== undefined && !form) headers['Content-Type'] = 'application/json';
 
   let response: Response;
   try {
     response = await fetch(`${config.apiUrl}${path}`, {
       method: init.method ?? 'GET',
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
     });
   } catch {
     throw new ApiError(0, "Cal can't reach its server. Check your connection and try again.");

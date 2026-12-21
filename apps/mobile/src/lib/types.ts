@@ -1,6 +1,7 @@
 export type Source =
   | { type: 'google'; accountId: string; accountLabel: string; calendarId: string; calendarName: string; writable: boolean }
-  | { type: 'cal'; calendarId: string; writable: true };
+  | { type: 'cal'; calendarId: string; writable: true }
+  | { type: 'device'; calendarId: string; calendarName: string; writable: false };
 
 export type EventItem = {
   id: string;
@@ -122,6 +123,8 @@ export type Home = {
 
 export type Profile = {
   display_name: string;
+  onboarded?: boolean;
+  facts?: string[];
   dado_voice: 'cheerful' | 'calm' | 'sleepy';
   reminders: boolean;
   quiet_start: string;

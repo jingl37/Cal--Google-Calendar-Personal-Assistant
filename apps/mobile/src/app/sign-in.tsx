@@ -9,6 +9,7 @@ import { Notice, Tap } from '@/components/ui';
 import { createAccount, signInWithApple, signInWithGoogle, signInWithPassword, type FieldError, type SignInResult } from '@/lib/auth';
 import { missingConfig } from '@/lib/config';
 import { haptic } from '@/lib/haptics';
+import { useLayout } from '@/lib/layout';
 import { palette } from '@/lib/theme';
 
 type Field = 'name' | 'email' | 'password';
@@ -155,11 +156,13 @@ export default function SignInScreen() {
     }
   }
 
+  const { wide } = useLayout();
   const perk = () => { if (!field.current) brain.play(['ready', 700]); };
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[{ flex: 1 }, wide && { width: '100%', maxWidth: 460, alignSelf: 'center', paddingVertical: 24 }]}>
         <Text accessibilityRole="header" style={[styles.title, { marginTop: Math.max(insets.top, 20) + 6 }]}>
           {signup ? 'Nice to meet you' : 'Welcome back'}
         </Text>

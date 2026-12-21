@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { brain, useScreenMood, type Pose } from '@/components/dado/brain';
 import { Icon, type IconName } from '@/components/icons';
 import { Card, Confirm, Notice, Screen, Sheet, SheetRow, Tap, Toggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { connectDeviceCalendars, deviceCalendarsSupported, disconnectDeviceCalendars, useDeviceCalendars } from '@/lib/device-calendar';
+import { askForNotifications, syncReminders } from '@/lib/notify';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import type { Account, AccountsPayload, Calendar, Profile } from '@/lib/types';
@@ -33,6 +35,7 @@ export default function MeScreen() {
   const profile = useApi<Profile>('/api/profile');
   const accounts = useApi<AccountsPayload>('/api/accounts');
   const google = useGoogleConnect((payload) => accounts.setData(payload));
+  const phone = useDeviceCalendars();
   const [sheet, setSheet] = useState<'quiet' | 'brief' | { calendar: Calendar } | { account: Account } | null>(null);
   const [confirm, setConfirm] = useState<'signout' | Account | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -66,7 +69,7 @@ export default function MeScreen() {
   const list = accounts.data?.accounts ?? [];
 
   return (
-    <Screen title="Me" refreshControl={<RefreshControl refreshing={false} onRefresh={() => { profile.reload(); accounts.reload(); }} tintColor={palette.text} />}>
+    <Screen title="Me" column refreshControl={<RefreshControl refreshing={false} onRefresh={() => { profile.reload(); accounts.reload(); }} tintColor={palette.text} />}>
       <Card style={styles.profile}>
         <View style={styles.avatar}><Text style={{ fontSize: 28, fontWeight: '600', color: palette.text }}>{name.slice(0, 1).toUpperCase()}</Text></View>
         <View style={{ flex: 1 }}>
@@ -86,9 +89,13 @@ export default function MeScreen() {
           </Tap>
         </Row>
         <Row icon="bell" label="Reminders">
-          <Toggle label="Reminders" value={p?.reminders ?? true} onChange={(on) => {
+          <Toggle label="Reminders" value={p?.reminders ?? true} onChange={async (on) => {
             if (on) brain.play(['ready', 1200]); else brain.rest();
             saveProfile({ reminders: on });
+            if (on && Platform.OS !== 'web' && !(await askForNotifications())) {
+              setProblem('Reminders are on, but notifications are off for Cal. Turn them on in Settings.');
+            }
+            if (p) syncReminders({ ...p, reminders: on }, []).catch(() => {});
           }} />
         </Row>
         <Row icon="moon" label="Quiet hours" onPress={() => setSheet('quiet')}>
@@ -98,6 +105,18 @@ export default function MeScreen() {
           <Text style={styles.detail}>{clock(p?.morning_brief_time?.slice(0, 5) ?? '08:00')}</Text>
         </Row>
         <Row icon="tray" label="Waiting for you" onPress={() => router.push('/inbox')}>
+          <Icon name="arrow" size={20} color={palette.textMuted} />
+        </Row>
+      </Card>
+
+      <Card style={styles.list}>
+        <Row icon="heart" label="What Dado knows" sub="See and forget what Dado has learned" onPress={() => router.push('/memory')}>
+          <Icon name="arrow" size={20} color={palette.textMuted} />
+        </Row>
+        <Row icon="camera" label="Add a class schedule" sub="From a photo, screenshot or PDF" onPress={() => router.push('/import')}>
+          <Icon name="arrow" size={20} color={palette.textMuted} />
+        </Row>
+        <Row icon="sparkle" label="Run setup again" onPress={() => router.push('/welcome')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
       </Card>
@@ -125,6 +144,32 @@ export default function MeScreen() {
         <Row icon="plus" label={list.length ? 'Connect another Google account' : 'Connect Google Calendar'} onPress={google.connect} />
         {google.error ? <Notice tone="danger" text={google.error} style={{ marginBottom: space.sm }} /> : null}
       </Card>
+
+      {deviceCalendarsSupported && (
+        <Card style={styles.list}>
+          <View style={styles.accountHead}>
+            <Text style={[type.caption, { color: palette.textMuted, flex: 1 }]}>{Platform.OS === 'ios' ? 'APPLE CALENDAR' : 'THIS PHONE'} · VIEW ONLY</Text>
+          </View>
+          <Row icon="phone" label={Platform.OS === 'ios' ? 'Show Apple Calendar' : 'Show calendars on this phone'}
+            sub={phone.enabled ? `${phone.calendars.length} calendars on this phone` : 'iCloud and other calendars on this phone'}>
+            <Toggle label="Show calendars on this phone" value={phone.enabled} onChange={async (on) => {
+              if (on) {
+                const ok = await connectDeviceCalendars();
+                if (ok) brain.play(['happy', 1400]); else setProblem('Cal can\u2019t see your calendars. Allow it in Settings, then try again.');
+              } else {
+                await disconnectDeviceCalendars();
+                brain.play(['nope', 0]);
+              }
+              phone.refresh();
+            }} />
+          </Row>
+          {phone.enabled && phone.calendars.map((c) => (
+            <Row key={c.id} dot={c.color} label={c.title} sub={c.source}>
+              <Toggle label={`Show ${c.title}`} value={!phone.hidden.includes(c.id)} onChange={(visible) => phone.setVisible(c.id, visible)} />
+            </Row>
+          ))}
+        </Card>
+      )}
 
       {problem ? <Notice tone="danger" text={problem} /> : null}
       <Tap label="Log out" onPress={() => setConfirm('signout')} style={{ minHeight: 48, justifyContent: 'center', paddingLeft: 18 }}>

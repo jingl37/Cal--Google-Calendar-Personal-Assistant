@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { brain, useScreenMood } from '@/components/dado/brain';
@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { Card, Confirm, Notice, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
 import { api, ApiError, query } from '@/lib/api';
+import { deviceEvents } from '@/lib/device-calendar';
 import { addDays, deviceTimeZone, formatDay, formatRange, formatTime, isoDate, startOfWeek } from '@/lib/time';
 import type { Agenda, EventItem } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
@@ -65,7 +66,22 @@ export default function CalendarScreen() {
   const from = view === 'week' ? startOfWeek(selected) : monthStart;
   const agenda = useApi<Agenda>(`/api/agenda${query({ date: isoDate(from), days: view === 'week' ? 7 : monthDays, timezone })}`);
 
-  const events = (agenda.data?.items ?? []).filter((i): i is EventItem => i.kind === 'event');
+  const rangeDays = view === 'week' ? 7 : monthDays;
+  const rangeKey = `${isoDate(from)}:${rangeDays}`;
+  const [phone, setPhone] = useState<{ key: string; events: EventItem[] }>({ key: '', events: [] });
+  useEffect(() => {
+    // Calendars on this phone (Apple Calendar) join Cal's own, view only.
+    let live = true;
+    const [start, days] = rangeKey.split(':');
+    const begin = new Date(`${start}T00:00:00`);
+    deviceEvents(begin, addDays(begin, Number(days))).then((list) => { if (live) setPhone({ key: rangeKey, events: list }); }).catch(() => {});
+    return () => { live = false; };
+  }, [rangeKey, agenda.data]);
+
+  const events = [
+    ...(agenda.data?.items ?? []).filter((i): i is EventItem => i.kind === 'event'),
+    ...(phone.key === rangeKey ? phone.events : []),
+  ];
   const counts = new Map<string, number>();
   events.forEach((e) => counts.set(dayOf(e), (counts.get(dayOf(e)) ?? 0) + 1));
   const dayEvents = events.filter((e) => dayOf(e) === isoDate(selected));
@@ -78,6 +94,7 @@ export default function CalendarScreen() {
 
   async function remove(event: EventItem) {
     setConfirming(null);
+    if (event.source.type === 'device') return;
     const account = event.source.type === 'cal' ? 'cal' : event.source.accountId;
     try {
       const result = await api<{ action_id: string | null }>(
@@ -161,6 +178,16 @@ export default function CalendarScreen() {
             )}
           </View>
           {clash ? <Notice text="Two things overlap on this day. Tap one to move it, or ask Dado." /> : null}
+          {agenda.data && events.length === 0 && (
+            <Tap label="Add your class schedule" hint="Pick a photo, screenshot or PDF" onPress={() => router.push('/import')} style={styles.importRow}>
+              <View style={styles.importIcon}><Icon name="camera" /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.strong, { color: palette.text }]}>Add your class schedule</Text>
+                <Text style={[type.small, { color: palette.textMuted }]}>Snap your timetable or syllabus and Dado fills your week</Text>
+              </View>
+              <Icon name="arrow" size={20} color={palette.textMuted} />
+            </Tap>
+          )}
         </>
       ) : (
         <MonthGrid month={monthStart} selected={selected} counts={counts} onSelect={setSelected}
@@ -185,7 +212,7 @@ export default function CalendarScreen() {
           <View style={{ gap: 4 }}>
             <Detail icon="clock" text={`${formatDay(new Date(open.start.length === 10 ? `${open.start}T12:00:00` : open.start))}, ${formatRange(open.start, open.end, open.allDay)}`} />
             {open.location ? <Detail icon="pin" text={open.location} /> : null}
-            <Detail icon="calendar" text={open.source.type === 'cal' ? 'Cal' : [open.source.accountLabel, open.source.calendarName].filter(Boolean).join(' · ') + (open.source.writable ? '' : ' (view only)')} />
+            <Detail icon="calendar" text={sourceLabel(open)} />
             <View style={{ height: space.md }} />
             <SheetRow icon={<Icon name="sparkle" />} label="Ask Dado to move it"
               onPress={() => { const t = open.title; setOpen(null); router.push({ pathname: '/chat', params: { prompt: `Move "${t}" on ${formatDay(selected)} to another good time.` } }); }} />
@@ -201,6 +228,13 @@ export default function CalendarScreen() {
         confirmLabel="Delete event" onConfirm={() => confirming && remove(confirming)} onCancel={() => setConfirming(null)} />
     </Screen>
   );
+}
+
+function sourceLabel(event: EventItem): string {
+  const s = event.source;
+  if (s.type === 'cal') return 'Cal';
+  if (s.type === 'device') return `${s.calendarName} on this phone (view only for now)`;
+  return [s.accountLabel, s.calendarName].filter(Boolean).join(' · ') + (s.writable ? '' : ' (view only)');
 }
 
 function Detail({ icon, text }: { icon: 'clock' | 'pin' | 'calendar'; text: string }) {
@@ -256,6 +290,8 @@ function MonthGrid({ month, selected, counts, onSelect, onMonth, children }: {
 }
 
 const styles = StyleSheet.create({
+  importRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 28, backgroundColor: palette.surface, minHeight: 76 },
+  importIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: palette.limeSoft, alignItems: 'center', justifyContent: 'center' },
   segment: { flexDirection: 'row', padding: 4, borderRadius: 26, backgroundColor: palette.surface },
   segmentButton: { height: 44, paddingHorizontal: 15, borderRadius: 22, justifyContent: 'center' },
   hourLine: { position: 'absolute', left: 0, right: 0, height: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },

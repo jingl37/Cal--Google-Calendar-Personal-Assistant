@@ -5,10 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brain } from '@/components/dado/brain';
 
 import { api } from './api';
+import { useLayout } from './layout';
 import { haptic } from './haptics';
 import { palette, shadow, type } from './theme';
 
-type Toast = { message: string; actionIds?: string[]; onUndone?: () => void };
+/** actionIds undo on the server; local undoes a change that never left the phone. */
+type Toast = { message: string; actionIds?: string[]; onUndone?: () => void; local?: () => void };
 type ToastApi = {
   /** A short note at the bottom of the screen, with Undo when ids are given. */
   toast: (toast: Toast) => void;
@@ -25,6 +27,7 @@ const VISIBLE_MS = 5000;
  */
 export function UndoProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { wide } = useLayout();
   const [current, setCurrent] = useState<Toast | null>(null);
   const [status, setStatus] = useState<'idle' | 'working' | 'failed'>('idle');
   const y = useState(() => new Animated.Value(140))[0];
@@ -45,6 +48,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   }, [current, status, y]);
 
   async function undo() {
+    if (current?.local) {
+      haptic.tap();
+      current.local();
+      setCurrent({ message: 'Undone' });
+      return;
+    }
     if (!current?.actionIds?.length) return;
     setStatus('working');
     haptic.tap();
@@ -66,14 +75,14 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     if (offer.actionIds.length) toast(offer);
   }, [toast]);
 
-  const canUndo = !!current?.actionIds?.length;
+  const canUndo = !!current?.actionIds?.length || !!current?.local;
   return (
     <ToastContext.Provider value={{ toast, offerUndo }}>
       {children}
       <Animated.View
         pointerEvents={current ? 'auto' : 'none'}
         accessibilityLiveRegion="polite"
-        style={[styles.toast, { bottom: insets.bottom + 108, transform: [{ translateY: y }], opacity: current ? 1 : 0 }]}>
+        style={[styles.toast, { bottom: wide ? 32 : insets.bottom + 108 }, wide && { left: undefined, right: 32, width: 440 }, { transform: [{ translateY: y }], opacity: current ? 1 : 0 }]}>
         <Text style={[type.strong, styles.message]} numberOfLines={2}>
           {status === 'failed' ? "Couldn't undo that. Try again." : current?.message}
         </Text>

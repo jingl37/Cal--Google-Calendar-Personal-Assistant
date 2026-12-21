@@ -5,15 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brain, type Pose } from '@/components/dado/brain';
 import { Dado } from '@/components/dado/dado';
+import { HoldToTalkButton, ListeningPill } from '@/components/hold-to-talk';
 import { Icon } from '@/components/icons';
 import { RoundButton, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
+import { useLayout } from '@/lib/layout';
 import { useSession } from '@/lib/session';
 import { deviceTimeZone, formatTime } from '@/lib/time';
 import type { ChatCard, ChatReply } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
 import { useUndo } from '@/lib/undo';
+import { useHoldToTalk } from '@/lib/voice';
 
 type Message =
   | { id: string; role: 'you' | 'dado'; text: string }
@@ -24,6 +27,7 @@ const REACT_MS: Record<string, number> = { happy: 2600, run: 3200, clash: 3600, 
 
 export default function ChatScreen() {
   const params = useLocalSearchParams<{ prompt?: string; hello?: string }>();
+  const { wide } = useLayout();
   const { session } = useSession();
   const { toast } = useUndo();
   const [messages, setMessages] = useState<Message[]>(() => [{
@@ -36,6 +40,7 @@ export default function ChatScreen() {
   const sentPrompt = useRef(false);
 
   useEffect(() => () => { brain.watch(null); brain.rest(); }, []);
+  const voice = useHoldToTalk((text) => send(text));
 
   function react(mood: Pose) {
     brain.watch(null);
@@ -110,7 +115,8 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[{ flex: 1 }, wide && { width: '100%', maxWidth: 800, alignSelf: 'center' }]}>
         <View style={styles.header}>
           <RoundButton label="Back to home" onPress={() => router.back()} size={48}>
             <Icon name="back" size={24} />
@@ -148,7 +154,16 @@ export default function ChatScreen() {
           ))}
         </ScrollView>
 
+        <ListeningPill state={voice.state} heard={voice.heard} />
+        {voice.error ? (
+          <Tap label={voice.error} onPress={voice.clearError} style={styles.voiceError}>
+            <Text style={[type.small, { color: palette.text }]}>{voice.error}</Text>
+          </Tap>
+        ) : null}
         <View style={styles.composer}>
+          <RoundButton label="Add a class schedule or syllabus" onPress={() => router.push('/import')} size={52}>
+            <Icon name="plus" size={24} weight={2.4} />
+          </RoundButton>
           <TextInput
             ref={input}
             accessibilityLabel="Message Dado"
@@ -162,9 +177,14 @@ export default function ChatScreen() {
             returnKeyType="send"
             style={styles.input}
           />
-          <RoundButton label="Send" onPress={() => send(draft)} size={60} dark>
-            <Icon name="send" size={24} color={palette.white} weight={2.6} />
-          </RoundButton>
+          {draft.trim() ? (
+            <RoundButton label="Send" onPress={() => send(draft)} size={60} dark>
+              <Icon name="send" size={24} color={palette.white} weight={2.6} />
+            </RoundButton>
+          ) : (
+            <HoldToTalkButton state={voice.state} onStart={() => { brain.play(['ready', 0]); voice.start(); }}
+              onStop={() => { brain.rest(); voice.stop(); }} />
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -214,7 +234,8 @@ const styles = StyleSheet.create({
   card: { alignSelf: 'stretch', padding: 16, borderRadius: 28, backgroundColor: palette.surface, gap: 14 },
   dateTile: { width: 56, height: 60, borderRadius: 18, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center' },
   cardButton: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  voiceError: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 18, backgroundColor: palette.limeSoft },
   chip: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: palette.surface, justifyContent: 'center' },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: space.lg, paddingBottom: space.md },
-  input: { flex: 1, height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, color: palette.text, fontSize: 17 },
+  input: { flex: 1, minWidth: 0, height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, color: palette.text, fontSize: 17 },
 });

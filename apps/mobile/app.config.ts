@@ -40,6 +40,13 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-web-browser',
     'expo-apple-authentication',
+    ['expo-calendar', { calendarPermission: 'Cal shows your Apple Calendar events next to your other plans.' }],
+    ['expo-image-picker', {
+      cameraPermission: 'Snap a class schedule or syllabus and Dado adds your classes.',
+      photosPermission: 'Pick a screenshot of your schedule and Dado adds your classes.',
+    }],
+    ['expo-audio', { microphonePermission: 'Hold Dado to talk instead of typing.' }],
+    'expo-notifications',
     ['expo-splash-screen', { backgroundColor: '#F0E8D2', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
