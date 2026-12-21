@@ -33,6 +33,9 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     return error ? { ok: false, message: error.message } : { ok: false, cancelled: true };
   }
   const redirectTo = Linking.createURL('auth-callback');
+  // Supabase only returns to addresses on its Redirect URLs list; otherwise it
+  // falls back to the Site URL. This prints the exact address in the Expo terminal.
+  if (__DEV__) console.log(`[Cal] Google sign-in returns to ${redirectTo}. Add it (or exp://**) to Supabase > Authentication > URL Configuration > Redirect URLs.`);
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -44,6 +47,10 @@ export async function signInWithGoogle(): Promise<SignInResult> {
   });
   if (error || !data.url) return { ok: false, message: error?.message ?? "Google sign-in didn't start." };
 
+  if (__DEV__) {
+    const sent = new URL(data.url).searchParams.get('redirect_to');
+    if (sent !== redirectTo) console.log(`[Cal] Supabase was asked to return to ${sent}`);
+  }
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (result.type !== 'success') return { ok: false, cancelled: true };
 
