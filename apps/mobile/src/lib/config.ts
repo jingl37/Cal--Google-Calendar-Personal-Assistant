@@ -1,13 +1,20 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 /**
  * In development the app finds the backend on the same computer that serves
  * the app bundle (port 8000), so a real iPhone works without typing the
- * Mac's Wi-Fi address. Set EXPO_PUBLIC_API_URL to override, e.g. for Render.
+ * Mac's Wi-Fi address. The website does the same with its own host name.
+ * Set EXPO_PUBLIC_API_URL to override, e.g. for Render.
  */
 function devApiUrl(): string {
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  return host ? `http://${host}:8000` : '';
+  if (host) return `http://${host}:8000`;
+  // In the browser, the backend runs on the same computer as the page.
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
+  }
+  return '';
 }
 
 // Values come from apps/mobile/.env (see .env.example). EXPO_PUBLIC_ values
