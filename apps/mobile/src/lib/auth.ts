@@ -2,6 +2,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import { api } from './api';
 import { supabase } from './supabase';
@@ -18,6 +19,19 @@ export type SignInResult = { ok: true } | { ok: false; message: string } | { ok:
  * them encrypted, so the refresh token never stays on the phone.
  */
 export async function signInWithGoogle(): Promise<SignInResult> {
+  if (Platform.OS === 'web') {
+    // On the website, go to Google in the same tab and come back to
+    // /auth-callback, which finishes the sign-in. Popups get blocked or lost.
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth-callback`,
+        scopes: CALENDAR_SCOPE,
+        queryParams: { access_type: 'offline', prompt: 'consent' },
+      },
+    });
+    return error ? { ok: false, message: error.message } : { ok: false, cancelled: true };
+  }
   const redirectTo = Linking.createURL('auth-callback');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -37,7 +51,12 @@ export async function signInWithGoogle(): Promise<SignInResult> {
   if (typeof params.error_description === 'string') return { ok: false, message: params.error_description };
   if (typeof params.code !== 'string') return { ok: false, message: "Google didn't send Cal a sign-in code. Try again." };
 
-  const exchanged = await supabase.auth.exchangeCodeForSession(params.code);
+  return finishGoogleSignIn(params.code);
+}
+
+/** Trade Google's one-time code for a session, and hand the calendar tokens to the backend. */
+export async function finishGoogleSignIn(code: string): Promise<SignInResult> {
+  const exchanged = await supabase.auth.exchangeCodeForSession(code);
   if (exchanged.error) return { ok: false, message: exchanged.error.message };
 
   const session = exchanged.data.session;
