@@ -1,7 +1,7 @@
 """Google sync: keep a copy of every Google event in Cal's own store.
 
 Each calendar is read once in full, then only its changes are fetched with
-Google's sync token. J's rule (Dec 17): when something Cal already knows about
+Google's sync token. When something Cal already knows about
 changes outside Cal, Cal asks before updating its copy, so the change lands in
 the Inbox as an "Accept change?" card. New events simply appear.
 

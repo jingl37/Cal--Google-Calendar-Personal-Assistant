@@ -23,7 +23,7 @@ const ToastContext = createContext<ToastApi>({ toast: () => {}, offerUndo: () =>
 const VISIBLE_MS = 5000;
 
 /**
- * Every change Cal makes comes with Undo (J's rule: direct asks run right
+ * Every change Cal makes comes with Undo (direct asks run right
  * away, and Undo is the safety net instead of "are you sure?").
  */
 export function UndoProvider({ children }: { children: ReactNode }) {

@@ -1,6 +1,6 @@
 """Alerts, in the app and on the phone while the app is closed.
 
-J's policy (Dec 18): a new conflict or a deadline at risk alerts right away.
+The policy: a new conflict or a deadline at risk alerts right away.
 Everything else waits for the morning brief. Quiet hours hold alerts until
 they end.
 

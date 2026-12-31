@@ -218,7 +218,7 @@ async def create_event_everywhere(user: AuthUser, input_data: NewEventInput, ori
                                   origin_note: str = "", actor: str = "user") -> dict:
     """Save a new event in Cal and on the user's default calendar.
 
-    J's rule (Dec 17): new events live in Cal and on the default Google
+    New events live in Cal and on the default Google
     calendar. With no Google account, or "Only in Cal" as the default, the
     event stays in Cal. One Undo covers both copies.
     """

@@ -4,7 +4,7 @@ Rules first, model second: these functions decide what is worth saying, with
 no AI call, so nudges stay predictable and cheap. They work on agenda items
 as returned by /api/agenda (ISO `start`/`end`, `allDay`, `title`).
 
-J's alert policy (Dec 18): new conflicts and deadlines at risk alert right
+Alert policy: new conflicts and deadlines at risk alert right
 away; everything else (a free evening, tasks due today) waits for the next
 morning brief.
 """
@@ -96,8 +96,8 @@ def find_block_slot(task: dict, items: list[dict], now: datetime, timezone: str)
 def deadlines_at_risk(tasks: list[dict], items: list[dict], now: datetime, timezone: str) -> list[dict]:
     """Open tasks due within 48 hours that have no time blocked for them.
 
-    Each result carries a proposed block. Cal asks before adding it (J's rule:
-    at-risk deadlines need approval; committed tasks are blocked on their own).
+    Each result carries a proposed block. Cal asks before adding it
+    (at-risk deadlines need approval; committed tasks are blocked on their own).
     """
     zone = ZoneInfo(timezone)
     risks = []
