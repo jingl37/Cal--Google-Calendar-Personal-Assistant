@@ -44,12 +44,15 @@ export default function InboxSheet() {
     setWorking(item.id);
     setProblem(null);
     try {
-      const result = await api<{ action_id?: string }>(`/api/inbox/${item.id}/${choice}`, { method: 'POST' });
+      const result = await api<{ action_id?: string; action_ids?: string[] }>(`/api/inbox/${item.id}/${choice}`, { method: 'POST' });
       inbox.setData((current) => current && { items: current.items.filter((i) => i.id !== item.id) });
       if (choice === 'accept') { haptic.success(); brain.play(['happy', 1400]); }
-      if (result.action_id) toast({ message: 'Done.', actionIds: [result.action_id], onUndone: inbox.reload });
+      const ids = result.action_ids ?? (result.action_id ? [result.action_id] : []);
+      if (ids.length) toast({ message: 'Done.', actionIds: ids, onUndone: inbox.reload });
     } catch (error) {
       setProblem({ id: item.id, text: error instanceof ApiError ? error.message : "Couldn't save that." });
+      // The card may have changed, such as new times for a block.
+      if (error instanceof ApiError && error.status === 409) inbox.reload();
     } finally {
       setWorking(null);
     }
@@ -70,7 +73,7 @@ export default function InboxSheet() {
       {items.map((item) => {
         const moved = movedText(item);
         // Cal can't undo a change on a calendar it only reads, so there is nothing to decide.
-        const told = item.kind === 'conflict' || (item.kind === 'outside_change' && !!(item.payload as OutsideChange).applied);
+        const told = item.kind === 'conflict' || (item.kind === 'deadline_risk' && Array.isArray(item.payload.proposed_blocks) && !item.payload.proposed_blocks.length) || (item.kind === 'outside_change' && !!(item.payload as OutsideChange).applied);
         return (
         <Card key={item.id} style={{ gap: 6 }}>
           <Text style={[type.heading, { color: palette.text }]}>{item.title}</Text>

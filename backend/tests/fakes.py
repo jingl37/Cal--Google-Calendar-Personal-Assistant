@@ -44,11 +44,11 @@ class FakeSupabase:
         "tasks": {"status": "open", "committed": False, "rolled_over_count": 0, "origin": "manual",
                   "block_event_id": None, "due_at": None, "notes": "", "estimate_minutes": None},
         "events": {"external_id": None, "status": "confirmed", "origin": "manual", "all_day": False,
-                   "description": "", "location": "", "origin_note": "", "recurrence": None, "etag": None,
+                   "description": "", "location": "", "origin_note": "", "recurrence": None, "etag": None, "link_group": None,
                    "timezone": "UTC"},
         "inbox_items": {"status": "pending", "payload": {}, "body": ""},
         "action_log": {"undone_at": None, "target_ref": {}},
-        "profiles": {"facts": [], "display_name": "J", "timezone": "America/Toronto"},
+        "profiles": {"facts": [], "display_name": "Sam", "timezone": "America/Toronto"},
     }
 
     def __init__(self):
@@ -103,6 +103,10 @@ class FakeSupabase:
                 ids = {r["id"] for r in hits}
                 for child in ("calendars", "calendar_account_secrets"):
                     self.tables[child] = [r for r in self.rows(child) if r.get("account_id") not in ids]
+            if table == "events":
+                for task in self.rows("tasks"):  # on delete set null
+                    if task.get("block_event_id") in {r["id"] for r in hits}:
+                        task["block_event_id"] = None
             if table in ("calendars", "calendar_accounts"):
                 left = {r["id"] for r in self.rows("calendars")}
                 self.tables["events"] = [r for r in self.rows("events") if r["calendar_id"] in left]

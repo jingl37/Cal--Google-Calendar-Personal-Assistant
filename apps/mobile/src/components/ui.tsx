@@ -285,12 +285,13 @@ export function SheetRow({ label, detail, onPress, tone = 'normal', icon }: {
 }
 
 /** "Are you sure?" only for deletes and sign-out; the button names what happens. */
-export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Keep it', onConfirm, onCancel }: {
+export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Keep it', tone = 'danger', onConfirm, onCancel }: {
   visible: boolean;
   title: string;
   body?: string;
   confirmLabel: string;
   cancelLabel?: string;
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -301,7 +302,7 @@ export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Kee
           <Text accessibilityRole="header" style={[type.heading, { color: palette.text, fontSize: 22, textAlign: 'center' }]}>{title}</Text>
           {body ? <Text style={[type.body, { color: palette.textMuted, textAlign: 'center', marginTop: space.sm }]}>{body}</Text> : null}
           <View style={{ gap: space.sm, marginTop: space.xl }}>
-            <Button label={confirmLabel} kind="danger" height={52} onPress={onConfirm} />
+            <Button label={confirmLabel} kind={tone} height={52} onPress={onConfirm} />
             <Button label={cancelLabel} kind="soft" height={52} onPress={onCancel} />
           </View>
         </View>

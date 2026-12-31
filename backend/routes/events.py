@@ -215,7 +215,7 @@ async def _pick_target(user: AuthUser, choice: str, calendars: list[dict]) -> Wr
 
 
 async def create_event_everywhere(user: AuthUser, input_data: NewEventInput, origin: str = "manual",
-                                  origin_note: str = "", actor: str = "user") -> dict:
+                                  origin_note: str = "", actor: str = "user", link_group: str | None = None) -> dict:
     """Save a new event in Cal and on the user's default calendar.
 
     New events live in Cal and on the default Google
@@ -237,6 +237,8 @@ async def create_event_everywhere(user: AuthUser, input_data: NewEventInput, ori
         "ends_at": _stored_time(input_data.end, timezone, all_day),
         "all_day": all_day, "timezone": timezone, "origin": origin, "origin_note": origin_note,
     }
+    if link_group:
+        values["link_group"] = link_group
     if not target:
         if input_data.recurrence:
             values["recurrence"] = input_data.recurrence
@@ -248,6 +250,9 @@ async def create_event_everywhere(user: AuthUser, input_data: NewEventInput, ori
             "start": _google_time(input_data.start, timezone, all_day), "end": _google_time(input_data.end, timezone, all_day)}
     if input_data.recurrence:
         body["recurrence"] = input_data.recurrence
+    if link_group:
+        # Kept on the Google copy, so sync can tell which to-do a block is for.
+        body["extendedProperties"] = {"private": {sync.TASK_MARK: link_group}}
     emails = {i: a["account_email"] for i, a in accounts.items()}
     calendar = sync.find_calendar(calendars, target.account_id, target.calendar_id, emails)
     # Held so a sync running now can't store the same event first.

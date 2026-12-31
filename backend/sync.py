@@ -37,6 +37,7 @@ SERVES_PAST, SERVES_FUTURE = timedelta(days=55), timedelta(days=360)
 SYNC_EVERY = 25  # seconds
 OWN_FOR = 300  # seconds
 CHUNK = 300
+TASK_MARK = "calTask"  # on a Google event: the to-do this time is blocked for
 SHOWN = ("title", "location", "starts_at", "ends_at", "all_day")
 
 _locks: dict[str, asyncio.Lock] = {}
@@ -96,6 +97,15 @@ def to_row(user: AuthUser, calendar: dict, item: dict) -> dict | None:
         "status": "tentative" if item.get("status") == "tentative" else "confirmed",
         "etag": item.get("etag"), "external_updated_at": item.get("updated"),
     }
+
+
+def _task_link(item: dict) -> dict:
+    """A block that comes back (after Undo) is tied to its to-do again."""
+    mark = ((item.get("extendedProperties") or {}).get("private") or {}).get(TASK_MARK, "")
+    try:
+        return {"origin": "block", "link_group": str(uuid.UUID(mark))}
+    except ValueError:
+        return {"origin": "sync", "link_group": None}
 
 
 def _same(old: dict, new: dict) -> bool:
@@ -183,7 +193,7 @@ async def _known(user: AuthUser, calendar: dict, ids: list[str] | None = None) -
 
 async def _insert(user: AuthUser, rows: list[dict]):
     for at in range(0, len(rows), CHUNK):
-        await rest(user, "POST", "events", payload=[{**row, "origin": "sync"} for row in rows[at:at + CHUNK]])
+        await rest(user, "POST", "events", payload=[{"origin": "sync", **row} for row in rows[at:at + CHUNK]])
 
 
 async def _patch(user: AuthUser, row_id: str, values: dict):
@@ -239,7 +249,8 @@ async def _sync_calendar(user: AuthUser, account, calendar: dict) -> None:
         if not row:
             continue
         if not old:
-            fresh.append(row)
+            # Every row needs the same columns for the bulk insert.
+            fresh.append({**row, **_task_link(item)})
         elif _same(old, row):
             if old.get("etag") != row["etag"]:
                 await _patch(user, old["id"], row)

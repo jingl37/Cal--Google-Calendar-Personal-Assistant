@@ -10,6 +10,7 @@ morning brief.
 """
 
 from datetime import datetime, time, timedelta
+from math import ceil
 from zoneinfo import ZoneInfo
 
 INSTANT = "instant"
@@ -23,11 +24,12 @@ ALERT_POLICY = {
 
 DEADLINE_WINDOW = timedelta(hours=48)
 DEFAULT_TASK_MINUTES = 60
+BREAK = timedelta(minutes=30)  # between two sessions of the same work
 DAY_START, DAY_END = time(8, 0), time(22, 0)
 EVENING_START, EVENING_END = time(18, 0), time(22, 0)
 
 
-def _parse(text: str, zone: ZoneInfo) -> datetime:
+def parse(text: str, zone: ZoneInfo) -> datetime:
     moment = datetime.fromisoformat(text)
     return moment.astimezone(zone) if moment.tzinfo else moment.replace(tzinfo=zone)
 
@@ -38,7 +40,7 @@ def timed(items: list[dict], zone: ZoneInfo) -> list[tuple[datetime, datetime, d
     for item in items:
         if item.get("kind", "event") != "event" or item.get("allDay"):
             continue
-        start, end = _parse(item["start"], zone), _parse(item["end"], zone)
+        start, end = parse(item["start"], zone), parse(item["end"], zone)
         key = (item.get("title", "").strip().lower(), start, end)
         if key in seen:
             continue
@@ -76,42 +78,126 @@ def free_gaps(items: list[dict], window_start: datetime, window_end: datetime, t
     return gaps
 
 
-def find_block_slot(task: dict, items: list[dict], now: datetime, timezone: str) -> tuple[datetime, datetime] | None:
-    """First free stretch between 8 AM and 10 PM, before the task is due."""
-    zone = ZoneInfo(timezone)
-    minutes = task.get("estimate_minutes") or DEFAULT_TASK_MINUTES
-    needed = timedelta(minutes=minutes)
-    due = _parse(task["due_at"], zone) if task.get("due_at") else now.astimezone(zone) + timedelta(days=7)
-    day = now.astimezone(zone).date()
-    while datetime.combine(day, DAY_START, zone) < due:
-        start = max(datetime.combine(day, DAY_START, zone), now.astimezone(zone))
-        end = min(datetime.combine(day, DAY_END, zone), due)
-        for gap_start, gap_end in free_gaps(items, start, end, timezone):
-            if gap_end - gap_start >= needed:
-                return gap_start, gap_start + needed
+def rounded(minutes: int) -> int:
+    """Up to the next quarter hour."""
+    return ceil(minutes / 15) * 15
+
+
+def _next_quarter(moment: datetime) -> datetime:
+    late = timedelta(minutes=moment.minute % 15, seconds=moment.second, microseconds=moment.microsecond)
+    return moment + timedelta(minutes=15) - late if late else moment
+
+
+def work_hours(profile: dict) -> tuple[time, time]:
+    """When work may be planned: 8 AM to 10 PM, outside quiet hours."""
+    quiet_start, quiet_end = clock_time(profile.get("quiet_start"), time(21, 0)), clock_time(profile.get("quiet_end"), time(8, 0))
+    if quiet_start <= quiet_end:  # quiet past midnight or by day: leave the usual hours
+        return DAY_START, DAY_END
+    first, last = max(DAY_START, quiet_end), min(DAY_END, quiet_start)
+    return (first, last) if first < last else (DAY_START, DAY_END)
+
+
+def _sizes(total: int, longest: int) -> list[int]:
+    count = ceil(total / longest)
+    size = rounded(ceil(total / count))
+    return [size] * (count - 1) + [total - size * (count - 1)]
+
+
+def plan_blocks(minutes: int, items: list[dict], now: datetime, until: datetime, timezone: str,
+                hours: tuple[time, time] = (DAY_START, DAY_END)) -> list[dict]:
+    """Free time for some work before `until`, as [{start, end}].
+
+    Work over two hours is split into equal sessions, one a day when there is
+    room. If it can't all fit, this returns as much as does.
+    """
+    zone, total = ZoneInfo(timezone), rounded(minutes)
+    local, until = _next_quarter(now.astimezone(zone)), until.astimezone(zone)
+    # A to-do set for a time ("call Grandma at 7") needs that moment free.
+    busy = [*items, *({"title": item["id"], "start": item["due"], "end": (parse(item["due"], zone) + timedelta(minutes=30)).isoformat()}
+                      for item in items if item.get("kind") == "task" and item.get("status") == "open" and item.get("due")
+                      and parse(item["due"], zone).time().replace(second=0) != time(23, 59))]
+    days, day = [], local.date()
+    while datetime.combine(day, hours[0], zone) < until:
+        start, end = max(datetime.combine(day, hours[0], zone), local), min(datetime.combine(day, hours[1], zone), until)
+        days.append([(_next_quarter(a), b) for a, b in free_gaps(busy, start, end, timezone)] if start < end else [])
         day += timedelta(days=1)
-    return None
+
+    def place(sizes: list[int], per_day: int) -> list[tuple[datetime, datetime]] | None:
+        left, found = list(sizes), []
+        for gaps in days:
+            today = 0
+            for start, end in gaps:
+                while left and today < per_day and end - start >= timedelta(minutes=left[0]):
+                    stop = start + timedelta(minutes=left.pop(0))
+                    found.append((start, stop))
+                    start, today = stop + BREAK, today + 1
+        return None if left else found
+
+    chosen = None
+    for longest, per_day in ((120, 1), (120, 2), (60, 2), (60, 4), (30, 8)):
+        chosen = place(_sizes(total, longest), per_day)
+        if chosen:
+            break
+    if not chosen:
+        chosen, left = [], total
+        for start, end in (gap for gaps in days for gap in gaps):
+            while left >= 15:
+                room = int(min((end - start).total_seconds() / 60, 120, left)) // 15 * 15
+                if room < min(30, left):
+                    break
+                chosen.append((start, start + timedelta(minutes=room)))
+                left, start = left - room, start + timedelta(minutes=room) + BREAK
+    return [{"start": start.isoformat(), "end": end.isoformat()} for start, end in chosen]
 
 
-def deadlines_at_risk(tasks: list[dict], items: list[dict], now: datetime, timezone: str) -> list[dict]:
-    """Open tasks due within 48 hours that have no time blocked for them.
+def planned_minutes(blocks: list[dict]) -> int:
+    return round(sum((datetime.fromisoformat(b["end"]) - datetime.fromisoformat(b["start"])).total_seconds() for b in blocks) / 60)
 
-    Each result carries a proposed block. Cal asks before adding it
-    (at-risk deadlines need approval; committed tasks are blocked on their own).
+
+def length_label(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    return " ".join(part for part in (f"{hours} h" if hours else "", f"{rest} min" if rest else "") if part) or "0 min"
+
+
+def risk_text(risk: dict, timezone: str) -> tuple[str, str]:
+    """The title and body of a deadline card."""
+    title, blocks, zone = f'"{risk["task"]["title"]}" is due soon', risk["proposed_blocks"], ZoneInfo(timezone)
+    if not blocks:
+        return title, "No free time is left before it's due."
+    times = []
+    for block in blocks[:3]:
+        start, end = parse(block["start"], zone).astimezone(zone), parse(block["end"], zone).astimezone(zone)
+        times.append(f"{start:%a %-I:%M %p} to {end:%-I:%M %p}")
+    if len(blocks) > 3:
+        times.append(f"{len(blocks) - 3} more")
+    listed = times[0] if len(times) == 1 else f'{", ".join(times[:-1])} and {times[-1]}'
+    planned = planned_minutes(blocks)
+    short = planned < risk["minutes"]
+    if short:
+        title = f'"{risk["task"]["title"]}" won\'t fit'
+    lead = f"Only {length_label(planned)} of {length_label(risk['minutes'])} fits before it's due." if short else "No time is blocked for it yet."
+    return title, f"{lead} Block {listed}?"
+
+
+def deadlines_at_risk(tasks: list[dict], items: list[dict], now: datetime, timezone: str,
+                      hours: tuple[time, time] = (DAY_START, DAY_END)) -> list[dict]:
+    """Work due within 48 hours that has no time blocked for it.
+
+    Only to-dos the person committed to or gave a length count: "buy milk"
+    needs a reminder, not a block. Each result carries proposed blocks, and
+    Cal asks before adding them.
     """
     zone = ZoneInfo(timezone)
     risks = []
     for task in tasks:
-        if task.get("status") != "open" or not task.get("due_at") or task.get("block_event_id"):
+        if (task.get("status") != "open" or not task.get("due_at") or task.get("block_event_id")
+                or not (task.get("committed") or task.get("estimate_minutes"))):
             continue
-        due = _parse(task["due_at"], zone)
+        due = parse(task["due_at"], zone)
         if now < due <= now + DEADLINE_WINDOW:
-            slot = find_block_slot(task, items, now, timezone)
-            risks.append({
-                "task": task,
-                "due": due.isoformat(),
-                "proposed_block": {"start": slot[0].isoformat(), "end": slot[1].isoformat()} if slot else None,
-            })
+            minutes = task.get("estimate_minutes") or DEFAULT_TASK_MINUTES
+            risks.append({"task": task, "minutes": minutes,
+                          "proposed_blocks": plan_blocks(minutes, items, now, due, timezone, hours)})
     return risks
 
 
@@ -122,7 +208,8 @@ def free_evening(items: list[dict], day: datetime, timezone: str) -> bool:
     return free_gaps(items, start, end, timezone) == [(start, end)]
 
 
-def build_brief(items: list[dict], tasks: list[dict], now: datetime, timezone: str, name: str = "") -> dict:
+def build_brief(items: list[dict], tasks: list[dict], now: datetime, timezone: str, name: str = "",
+                hours: tuple[time, time] = (DAY_START, DAY_END)) -> dict:
     """Everything the morning brief needs for one day, with no AI involved."""
     zone = ZoneInfo(timezone)
     local = now.astimezone(zone)
@@ -130,7 +217,7 @@ def build_brief(items: list[dict], tasks: list[dict], now: datetime, timezone: s
     today_events = [entry for entry in timed(items, zone) if entry[0] < day_end and entry[1] > local.replace(hour=0, minute=0, second=0, microsecond=0)]
     upcoming = [entry for entry in today_events if entry[1] > local]
     due_today = [task for task in tasks if task.get("status") == "open" and task.get("due_at")
-                 and _parse(task["due_at"], zone) < day_end]
+                 and parse(task["due_at"], zone) < day_end]
     hour = local.hour
     greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
     # Stored times are in UTC; the brief speaks in local time.
@@ -141,7 +228,7 @@ def build_brief(items: list[dict], tasks: list[dict], now: datetime, timezone: s
         "next_event": next_event,
         "tasks_due_today": due_today,
         "conflicts": find_conflicts([entry[2] for entry in today_events], timezone),
-        "deadlines_at_risk": deadlines_at_risk(tasks, items, now, timezone),
+        "deadlines_at_risk": deadlines_at_risk(tasks, items, now, timezone, hours),
         "free_evening": free_evening(items, local, timezone),
     }
 
@@ -217,7 +304,7 @@ def dado_moment(items: list[dict], tasks: list[dict], now: datetime, timezone: s
     upcoming = next((entry for entry in events if entry[0] > local), None)
     later = [entry for entry in events if entry[1] > local]
     clashes = find_conflicts([entry[2] for entry in later], timezone)
-    today_tasks = [task for task in tasks if task.get("due_at") and day_start <= _parse(task["due_at"], zone) < day_end
+    today_tasks = [task for task in tasks if task.get("due_at") and day_start <= parse(task["due_at"], zone) < day_end
                    and task.get("status") in ("open", "done")]
     done = sum(1 for task in today_tasks if task.get("status") == "done")
     left = len(today_tasks) - done

@@ -26,7 +26,7 @@ async def get_brief(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(a
     items = await agenda_items(user, start, start + timedelta(days=3), timezone, include_tasks=False)
     tasks = await store.list_tasks(user, status="open")
     profile = await get_profile(user)
-    brief = proactive.build_brief(items, tasks, now, timezone, profile.get("display_name") or "")
+    brief = proactive.build_brief(items, tasks, now, timezone, profile.get("display_name") or "", proactive.work_hours(profile))
     new_alerts = await raise_alerts(user, brief["conflicts"], brief["deadlines_at_risk"], now, timezone)
     return {
         "greeting": brief["greeting"],
@@ -54,7 +54,7 @@ async def get_home(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(an
     day_tasks = await store.list_tasks(user, status=None, due_before=(start + timedelta(days=1)).isoformat())
     profile = await get_profile(user)
     name = profile.get("display_name") or ""
-    brief = proactive.build_brief(items, open_tasks, now, timezone, name)
+    brief = proactive.build_brief(items, open_tasks, now, timezone, name, proactive.work_hours(profile))
     await raise_alerts(user, brief["conflicts"], brief["deadlines_at_risk"], now, timezone)
     moment = proactive.dado_moment(items, day_tasks, now, timezone, name,
                                    profile.get("quiet_start"), profile.get("quiet_end"))

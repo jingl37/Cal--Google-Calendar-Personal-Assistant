@@ -58,10 +58,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     if (!current?.actionIds?.length) return;
     setStatus('working');
     haptic.tap();
+    const left = [...current.actionIds];
     try {
       // Newest first, so a chain of changes unwinds in order.
-      for (const id of [...current.actionIds].reverse()) {
-        await api(`/api/actions/${id}/undo`, { method: 'POST' });
+      while (left.length) {
+        await api(`/api/actions/${left[left.length - 1]}/undo`, { method: 'POST' });
+        left.pop();
       }
       brain.play(['nope', 0]);
       current.onUndone?.();
@@ -69,6 +71,8 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       setCurrent({ message: 'Undone' });
       setStatus('idle');
     } catch {
+      // Trying again picks up where this stopped.
+      setCurrent({ ...current, actionIds: left });
       setStatus('failed');
     }
   }

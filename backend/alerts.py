@@ -78,13 +78,11 @@ async def raise_alerts(user: AuthUser, conflicts: list[dict], risks: list[dict],
             if key in seen:
                 continue
             seen.add(key)
-            block = risk["proposed_block"]
-            when = datetime.fromisoformat(block["start"]).strftime("%a %-I:%M %p") if block else None
+            title, body = proactive.risk_text(risk, timezone)
             created.append(await store.create_inbox_item(
-                user, "deadline_risk",
-                title=f'"{task["title"]}" is due soon',
-                body=f"No time is blocked for it yet. Block {when}?" if when else "No free time is left before it's due.",
-                payload={"key": key, "task_id": task["id"], "proposed_block": block, "timezone": timezone, "in_app": in_app},
+                user, "deadline_risk", title=title, body=body,
+                payload={"key": key, "task_id": task["id"], "proposed_blocks": risk["proposed_blocks"],
+                         "minutes": risk["minutes"], "timezone": timezone, "in_app": in_app},
                 task_id=task["id"],
             ))
         for conflict in conflicts:
@@ -150,7 +148,7 @@ async def check_alerts(user: AuthUser, tokens: list[str], profile: dict, now: da
     timezone = _zone_name(profile)
     items, tasks, _ = await _look(user, now, timezone)
     conflicts = [c for c in proactive.find_conflicts(items, timezone) if datetime.fromisoformat(c["end"]) > now]
-    risks = proactive.deadlines_at_risk(tasks, items, now, timezone)
+    risks = proactive.deadlines_at_risk(tasks, items, now, timezone, proactive.work_hours(profile))
     await raise_alerts(user, conflicts, risks, now, timezone, in_app=False)
     if proactive.quiet_now(profile, now, timezone):
         return 0
@@ -177,7 +175,7 @@ async def check_alerts(user: AuthUser, tokens: list[str], profile: dict, now: da
 async def send_brief(user: AuthUser, tokens: list[str], profile: dict, now: datetime) -> None:
     timezone = _zone_name(profile)
     items, tasks, cards = await _look(user, now, timezone)
-    brief = proactive.build_brief(items, tasks, now, timezone, profile.get("display_name") or "")
+    brief = proactive.build_brief(items, tasks, now, timezone, profile.get("display_name") or "", proactive.work_hours(profile))
     line = proactive.brief_line(brief)
     if cards:
         line += f" {len(cards)} thing{'s are' if len(cards) != 1 else ' is'} waiting for you."

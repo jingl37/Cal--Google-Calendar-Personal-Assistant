@@ -59,7 +59,7 @@ def test_quiet_hours_hold_an_alert_and_a_fixed_one_never_goes(client, connect, e
     mine = connect(CAL, MINE)
     mine.add(CAL, "Lecture", at(22), at(23))
     lab = mine.add(CAL, "Lab", at(22), at(23))
-    client.post("/api/tasks", json={"title": "Essay", "due_at": at(30)})
+    client.post("/api/tasks", json={"title": "Essay", "due_at": at(30), "estimate_minutes": 60})
     look(NOON + timedelta(hours=10))
     assert expo == [] and len(client.get("/api/inbox").json()["items"]) == 2
     mine.remove(CAL, lab)

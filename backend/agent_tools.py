@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import anyio.from_thread
 from fastapi import HTTPException
 
+import planner
 import store
 from routes.common import day_window, zone_for
 from routes.events import CAL_ACCOUNT, NewEventInput, agenda_items, change_event, check_time, create_event_everywhere, drop_event
@@ -256,7 +257,21 @@ def build_tools(turn: Turn) -> list:
             return {"tasks": [turn.task(t) for t in await store.list_tasks(user, status=None if include_done else "open")][:MAX_SHOWN]}
         return run(work)
 
-    def add_task(title: str, due_at: str = None, estimate_minutes: int = None):
+    def planned(result: dict) -> dict:
+        """What time blocking did, for the model to pass on."""
+        turn.entries.extend(result["entries"])
+        told = {}
+        if result["blocks"]:
+            zone = zone_for(timezone)
+            told["time_blocked"] = [f'{datetime.fromisoformat(b["start"]).astimezone(zone):%a %Y-%m-%d %H:%M} to '
+                                    f'{datetime.fromisoformat(b["end"]).astimezone(zone):%H:%M}' for b in result["blocks"]]
+        if result["ask"]:
+            told["ask_first"] = f'{result["ask"]["body"]} If they say yes, call block_time.'
+        if result["note"]:
+            told["note"] = result["note"]
+        return told
+
+    def add_task(title: str, due_at: str = None, estimate_minutes: int = None, block_time: bool = None):
         """
         Adds a to-do to the user's Cal task list (not to their calendar).
 
@@ -264,6 +279,7 @@ def build_tools(turn: Turn) -> list:
             title: What needs doing (e.g., 'Finish CS 101 problem set').
             due_at: Optional deadline in ISO 8601 with offset (e.g., '2026-06-09T23:59:00-04:00').
             estimate_minutes: Optional estimate of how long it will take, in minutes.
+            block_time: Whether to reserve time for it on the calendar. Left out, that happens when there is both a deadline and an estimate. False if they don't want time blocked.
         """
         async def work():
             values = {"title": title, "origin": "agent"}
@@ -271,9 +287,10 @@ def build_tools(turn: Turn) -> list:
                 values["due_at"] = turn.local_iso(due_at)
             if estimate_minutes:
                 values["estimate_minutes"] = estimate_minutes
+            values["committed"] = bool(due_at and estimate_minutes) if block_time is None else block_time
             row, action = await store.create_task(user, values, actor="agent")
             turn.entries.append(action)
-            return {"added": turn.task(row)}
+            return {"added": turn.task(row), **planned(await planner.settle(user, None, row, timezone, actor="agent"))}
         return run(work)
 
     def update_task(task_id: str, title: str = None, due_at: str = None, estimate_minutes: int = None, done: bool = None):
@@ -288,7 +305,7 @@ def build_tools(turn: Turn) -> list:
             done: True to check it off, false to open it again.
         """
         async def work():
-            row = turn.find("t", task_id)
+            row = await store.get_task(user, turn.find("t", task_id)["id"])
             changes = {k: v for k, v in (("title", title), ("estimate_minutes", estimate_minutes)) if v}
             if due_at:
                 changes["due_at"] = turn.local_iso(due_at)
@@ -299,7 +316,28 @@ def build_tools(turn: Turn) -> list:
             fresh, action = await store.update_task(user, row["id"], changes, actor="agent",
                                                     summary=f'Checked off "{row["title"]}"' if done else None)
             turn.entries.append(action)
-            return {"changed": turn.task(fresh)}
+            return {"changed": turn.task(fresh), **planned(await planner.settle(user, row, fresh, timezone, actor="agent"))}
+        return run(work)
+
+    def block_time(task_id: str, estimate_minutes: int = None):
+        """
+        Reserves time on the calendar for a to-do before it's due, splitting long work into sessions. Use it when the user asks for that, or says yes after you asked.
+
+        Args:
+            task_id: The id from list_tasks or add_task, such as t2.
+            estimate_minutes: How long the work takes, if they said so. Ask when nobody has said.
+        """
+        async def work():
+            row = await store.get_task(user, turn.find("t", task_id)["id"])
+            if row["status"] != "open":
+                raise Refused("That to-do is already finished.")
+            changes = {"committed": True, **({"estimate_minutes": estimate_minutes} if estimate_minutes else {})}
+            if any(row.get(k) != v for k, v in changes.items()):
+                row, action = await store.update_task(user, row["id"], changes, actor="agent")
+                turn.entries.append(action)
+            result = await planner.plan(user, row, timezone, actor="agent", agreed=True)
+            told = planned(result)
+            return told or {"note": "Its time was already blocked."}
         return run(work)
 
     def delete_task(task_id: str):
@@ -310,9 +348,10 @@ def build_tools(turn: Turn) -> list:
             task_id: The id from list_tasks, such as t2.
         """
         async def work():
-            row = turn.find("t", task_id)
+            row = await store.get_task(user, turn.find("t", task_id)["id"])
             turn.entries.append(await store.delete_task(user, row["id"], actor="agent"))
+            planned(await planner.settle(user, row, None, timezone, actor="agent"))
             return {"deleted": row["title"]}
         return run(work)
 
-    return [get_schedule, find_free_time, create_event, update_event, delete_event, list_tasks, add_task, update_task, delete_task]
+    return [get_schedule, find_free_time, create_event, update_event, delete_event, list_tasks, add_task, update_task, block_time, delete_task]

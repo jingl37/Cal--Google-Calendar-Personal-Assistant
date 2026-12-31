@@ -108,6 +108,7 @@ def test_deadline_risk_asks_before_blocking(client, connect, db, monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
+    import planner
     import routes.brief as brief
 
     class FrozenNow(datetime):
@@ -116,6 +117,7 @@ def test_deadline_risk_asks_before_blocking(client, connect, db, monkeypatch):
             return datetime(2026, 12, 18, 9, 0, tzinfo=ZoneInfo(TZ))
 
     monkeypatch.setattr(brief, "datetime", FrozenNow)
+    monkeypatch.setattr(planner, "datetime", FrozenNow)
     personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     personal.add("sam@example.com", "Class", "2026-12-18T09:00:00-05:00", "2026-12-18T11:00:00-05:00")
     task = client.post("/api/tasks", json={"title": "Essay", "due_at": "2026-12-19T17:00:00-05:00",
@@ -166,6 +168,7 @@ def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
+    import planner
     import routes.brief as brief
 
     class FrozenNow(datetime):
@@ -174,6 +177,7 @@ def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
             return datetime(2026, 12, 18, 12, 0, tzinfo=ZoneInfo(TZ))
 
     monkeypatch.setattr(brief, "datetime", FrozenNow)
+    monkeypatch.setattr(planner, "datetime", FrozenNow)
     personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     personal.add("sam@example.com", "Lunch with Ana", "2026-12-18T12:10:00-05:00", "2026-12-18T13:00:00-05:00")
     client.post("/api/tasks", json={"title": "Water plants", "due_at": "2026-12-18T18:00:00-05:00"})

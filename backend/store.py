@@ -98,7 +98,7 @@ async def undo_action(user: AuthUser, action_id: str) -> dict:
     await rest(user, "PATCH", "action_log", params={"id": f"eq.{action_id}"}, payload={"undone_at": now_iso()})
     if ref:
         await sync.absorb(user, ref.get("account_id"), ref.get("calendar_id"))
-    return {"undone": True, "summary": entry["summary"]}
+    return {"undone": True, "summary": entry["summary"], "action": action, "target_type": kind, "target_id": entry["target_id"]}
 
 
 async def _undo_store(user: AuthUser, table: str, action: str, entry: dict):
@@ -119,9 +119,21 @@ async def _undo_store(user: AuthUser, table: str, action: str, entry: dict):
                     "recurrence": [line for line in rows[0]["recurrence"] or [] if line != series["line"]]})
     elif action == "update":
         fields = TASK_FIELDS if table == "tasks" else EVENT_FIELDS
-        await rest(user, "PATCH", table, params=target, payload=_only(entry["before"] or {}, fields))
+        before = _only(entry["before"] or {}, fields)
+        await rest(user, "PATCH", table, params=target, payload=await _with_live_block(user, table, entry["target_id"], before))
     elif action == "delete":
-        await rest(user, "POST", table, payload=entry["before"])
+        await rest(user, "POST", table, payload=await _with_live_block(user, table, entry["target_id"], entry["before"]))
+
+
+async def _with_live_block(user: AuthUser, table: str, task_id: str, row: dict) -> dict:
+    """A to-do's old row may name a block that is gone, or that came back from
+    Google under a new id. Point it at one that exists."""
+    if table != "tasks" or not row.get("block_event_id"):
+        return row
+    blocks = await rest(user, "GET", "events", params={
+        "user_id": f"eq.{user.id}", "link_group": f"eq.{task_id}", "origin": "eq.block", "select": "id", "order": "starts_at.asc"}) or []
+    ids = [b["id"] for b in blocks]
+    return row if row["block_event_id"] in ids else {**row, "block_event_id": ids[0] if ids else None}
 
 
 async def _undo_google(entry: dict):

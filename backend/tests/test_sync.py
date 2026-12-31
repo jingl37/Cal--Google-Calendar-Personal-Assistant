@@ -326,7 +326,7 @@ def test_dado_works_with_every_kind_of_event(client, connect, monkeypatch):
 def test_tools_have_plain_names():
     assert [t.__name__ for t in build_tools(Turn(None, TZ))] == [
         "get_schedule", "find_free_time", "create_event", "update_event", "delete_event",
-        "list_tasks", "add_task", "update_task", "delete_task"]
+        "list_tasks", "add_task", "update_task", "block_time", "delete_task"]
 
 
 def test_a_timed_to_do_counts_as_a_clash(client):
