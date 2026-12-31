@@ -5,6 +5,14 @@ import type { ExpoConfig } from 'expo/config';
 const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 const googleScheme = googleIosClientId ? googleIosClientId.split('.').reverse().join('.') : null;
 
+// A hosted website can't find the backend on your computer, so stop the build
+// on Vercel when a setting is missing. The site that is already live stays up.
+if (process.env.VERCEL) {
+  const missing = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY']
+    .filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Add these in Vercel under Settings > Environment Variables: ${missing.join(', ')}`);
+}
+
 const config: ExpoConfig = {
   name: 'Cal',
   slug: 'cal',
