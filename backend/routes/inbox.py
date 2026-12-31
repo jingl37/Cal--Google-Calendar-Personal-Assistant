@@ -24,6 +24,13 @@ async def accept(item_id: str, user: AuthUser = Depends(any_calendar_user)):
     item = await store.get_inbox_item(user, item_id)
     if item["status"] != "pending":
         raise HTTPException(status_code=409, detail="That was already handled.")
+    result = await accept_item(user, item)
+    result.pop("entries", None)
+    return {"accepted": True, **result}
+
+
+async def accept_item(user: AuthUser, item: dict) -> dict:
+    """Do what a waiting card offers. `entries` are the changes it made."""
     payload, result = item.get("payload") or {}, {}
 
     if item["kind"] == "proposed_event":
@@ -34,7 +41,7 @@ async def accept(item_id: str, user: AuthUser = Depends(any_calendar_user)):
         ), origin=payload.get("origin", "message"), origin_note=payload.get("origin_note", ""))
     elif item["kind"] == "proposed_task":
         task, action = await store.create_task(user, {**payload, "origin": payload.get("origin", "message")})
-        result = {"task_id": task["id"], "action_id": action["id"]}
+        result = {"task_id": task["id"], "action_id": action["id"], "entries": [action]}
     elif item["kind"] == "deadline_risk":
         done = await planner.accept(user, payload)
         ids = [entry["id"] for entry in done["entries"]]
@@ -42,10 +49,9 @@ async def accept(item_id: str, user: AuthUser = Depends(any_calendar_user)):
     elif item["kind"] == "outside_change":
         await sync.accept_change(user, payload)
     # A conflict card needs no write.
-    result.pop("entries", None)
 
-    await store.resolve_inbox_item(user, item_id, "accepted")
-    return {"accepted": True, **result}
+    await store.resolve_inbox_item(user, item["id"], "accepted")
+    return result
 
 
 @router.post("/api/inbox/{item_id}/dismiss")

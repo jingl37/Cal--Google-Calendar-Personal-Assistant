@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import proactive
 import store
+from private import without
 from routes.events import agenda_items
 from supabase_store import AuthUser, rest
 
@@ -32,15 +33,12 @@ MOST = 12
 REMEMBER = 3600  # seconds a chat may reuse the last look
 
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-# Appointments that are nobody's business, not even as a helpful note.
-PRIVATE = re.compile(r"\b(therap\w*|counsell?\w*|psych\w*|doctor|dr|clinic|hospital|medical|chemo|dialysis|rehab|aa|na|court (?:date|hearing)|lawyer|"
-                     r"probation|parole|fertility|ivf|ob ?gyn|confession|support group)\b", re.I)
 _cache: dict[tuple[str, str], tuple[float, list[dict]]] = {}
 
 
 def activity(title: str) -> str:
     """The name shared by "Gym w/ Alex", "gym 💪" and "Gym (2)"."""
-    text = re.sub(r"\(.*?\)|\b(with|w/|@)\s.*$", " ", title.lower())
+    text = re.sub(r"\(.*?\)|\b(with|w/|@)\s.*$", " ", without(title).lower())
     return " ".join(re.sub(r"[^\w\s'&-]|\d", " ", text).split())[:60]
 
 
@@ -87,7 +85,7 @@ def find_habits(items: list[dict], now: datetime, timezone: str) -> list[dict]:
     for start, end, item in proactive.timed(items, zone):
         source = item.get("source") or {}
         if (end > now or item.get("repeats") or item.get("origin") in ("block", "schedule", "syllabus")
-                or (source.get("type") == "google" and not source.get("writable")) or PRIVATE.search(item["title"])):
+                or (source.get("type") == "google" and not source.get("writable"))):
             continue
         name = activity(item["title"])
         if len(name) > 1:

@@ -116,6 +116,10 @@ export type ChatReply = {
   title: string;
   action_ids: string[];
   cards: ChatCard[];
+  /** Plans found in a pasted message or screenshot, waiting for a yes. */
+  plans?: InboxItem[];
+  /** Plans answered in words: true for yes. */
+  answered?: Record<string, boolean>;
   mood: Mood;
 };
 

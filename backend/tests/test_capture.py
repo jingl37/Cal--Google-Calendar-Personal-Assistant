@@ -113,3 +113,59 @@ def test_later_pdf_pages_are_read_as_text(model):
     pdf.save(out)
     assert schedule_import.later_pages(out.getvalue(), "application/pdf").strip() == ""
     assert schedule_import.later_pages(b"x", "image/png") == ""
+
+
+def chat_with(monkeypatch, script):
+    """Dado's next turns, each a function that gets the tools."""
+    import routes.chat as chat
+    said, facts = [], []
+
+    def agent(instruction, message, tools, images=None):
+        said.append(instruction)
+        return script.pop(0)({tool.__name__: tool for tool in tools})
+    monkeypatch.setattr(chat, "run_agent", agent)
+    monkeypatch.setattr(chat.llm, "complete", lambda messages, **k: facts.append(messages) or SimpleNamespace(content='{"facts":[]}'))
+    return said, facts
+
+
+def test_a_message_pasted_in_the_chat(client, db, monkeypatch):
+    def finds(do):
+        do["forget_message"]()
+        found = do["propose_plan"]("Dinner with Maya", date=DAY, start_time="19:00", location="Luigi's")
+        do["propose_plan"]("Dinner with Maya", date=DAY, start_time="19:00", location="Luigi's")  # twice is still one card
+        do["propose_plan"]("Bring cake", kind="todo", date=DAY)
+        assert "error" in do["answer_plan"](found["id"], True)  # only the person can say yes
+        return "Found two plans."
+
+    def says_yes(do):
+        assert do["answer_plan"]("p1", True) == {"added": "Dinner with Maya"} and "error" in do["answer_plan"]("p1", True)
+        do["answer_plan"]("p2", False)
+        return "Added dinner."
+    said, facts = chat_with(monkeypatch, [finds, says_yes])
+    first = client.post("/api/chat", json={"message": SECRET, "timezone": "UTC"}).json()
+    assert [p["title"] for p in first["plans"]] == ["Dinner with Maya", "Bring cake"] and first["cards"] == []
+    assert db.rows("events") == [] and SECRET in said[0]
+    assert "4471" not in json.dumps(db.tables, default=str) and facts == []
+    assert db.rows("conversations")[0]["title"] == "Plans from a message"
+
+    second = client.post("/api/chat", json={"message": "yes to dinner, no cake", "timezone": "UTC", "conversation_id": first["conversation_id"]}).json()
+    assert "4471" not in said[1] and '"p1"' in said[1]
+    assert [c["title"] for c in second["cards"]] == ["Dinner with Maya"] and second["plans"] == [] and sorted(second["answered"].values()) == [False, True]
+    assert client.get("/api/inbox").json()["items"] == [] and db.rows("tasks") == [] and len(facts) == 1
+    for action in reversed(second["action_ids"]):
+        assert client.post(f"/api/actions/{action}/undo").status_code == 200
+    assert db.rows("events") == []
+
+
+def test_a_paste_is_not_kept_even_if_dado_forgets_to_say_so(client, db, monkeypatch):
+    chat_with(monkeypatch, [lambda do: "No plans in that one.", lambda do: do["forget_message"]() and "Nothing here."])
+    client.post("/api/chat", json={"message": SECRET, "timezone": "UTC", "pasted": True})
+    client.post("/api/chat/attachment", files={"file": ("Maya 4471.png", b"png", "image/png")}, data={"timezone": "UTC"})
+    kept = json.dumps(db.tables, default=str)
+    assert "4471" not in kept and "data:image" not in kept
+
+
+def test_a_failed_turn_keeps_nothing(client, db, monkeypatch):
+    chat_with(monkeypatch, [lambda do: 1 / 0])
+    assert client.post("/api/chat", json={"message": SECRET, "timezone": "UTC"}).status_code == 500
+    assert "locker" not in json.dumps(db.tables, default=str)

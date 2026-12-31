@@ -10,6 +10,8 @@ from dataclasses import dataclass
 import httpx
 from fastapi import Header, HTTPException
 
+from private import may_remember
+
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
@@ -99,10 +101,16 @@ async def admin_rest(method: str, table: str, *, params=None, payload=None, pref
     return response.json()
 
 
+def _safe(profile: dict) -> dict:
+    """Card numbers, addresses and the like are never read from or written to memory."""
+    facts = profile.get("facts")
+    return profile if facts is None else {**profile, "facts": [f for f in facts if isinstance(f, str) and may_remember(f)]}
+
+
 async def get_profile(user: AuthUser) -> dict:
     rows = await rest(user, "GET", "profiles", params={"user_id": f"eq.{user.id}", "select": "*"})
     if rows:
-        return rows[0]
+        return _safe(rows[0])
     metadata_name = user.email.split("@", 1)[0] if user.email else ""
     rows = await rest(
         user,
@@ -119,7 +127,7 @@ PROFILE_FIELDS = ("display_name", "timezone", "role", "facts", "morning_brief_ti
 
 
 async def save_profile(user: AuthUser, values: dict) -> dict:
-    allowed = {key: values[key] for key in PROFILE_FIELDS if key in values}
+    allowed = _safe({key: values[key] for key in PROFILE_FIELDS if key in values})
     rows = await rest(
         user,
         "POST",

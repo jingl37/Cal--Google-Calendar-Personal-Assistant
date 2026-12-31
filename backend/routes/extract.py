@@ -21,6 +21,27 @@ def _same(card: dict) -> tuple:
     return card["kind"], (payload.get("title") or "").lower(), payload.get("start") or payload.get("due_at")
 
 
+async def offer(user: AuthUser, plans: list[dict], timezone: str) -> tuple[list[dict], list[dict]]:
+    """Save plans as cards to say yes to: (new ones, ones that were already waiting)."""
+    waiting = {_same(card): card for card in await store.list_inbox(user)}
+    new, known = [], []
+    for card in filter(None, (capture.to_card(plan, timezone) for plan in plans)):
+        if _same(card) in waiting:
+            known.append(waiting[_same(card)])
+            continue
+        payload = card["payload"]
+        if card["kind"] == "proposed_event" and not payload.get("all_day"):
+            try:
+                await check_time(user, payload["start"], payload["end"], timezone, payload["location"])
+            except HTTPException as exc:
+                if isinstance(exc.detail, dict):
+                    card["body"] += f' {exc.detail["reason"]}'
+        saved = await store.create_inbox_item(user, **card)
+        waiting[_same(card)] = saved
+        new.append(saved)
+    return new, known
+
+
 @router.post("/api/extract")
 async def extract(text: str = Form(""), file: UploadFile | None = File(None), timezone: str = Form(DEFAULT_TIMEZONE),
                   user: AuthUser = Depends(any_calendar_user)):
@@ -49,17 +70,5 @@ async def extract(text: str = Form(""), file: UploadFile | None = File(None), ti
         raise HTTPException(status_code=503, detail="Cal is busy right now. Try again in a moment.") from exc
 
     await load_user_facts(user)
-    waiting, items = {_same(card) for card in await store.list_inbox(user)}, []
-    for card in filter(None, (capture.to_card(plan, timezone) for plan in plans)):
-        if _same(card) in waiting:
-            continue
-        waiting.add(_same(card))
-        payload = card["payload"]
-        if card["kind"] == "proposed_event" and not payload.get("all_day"):
-            try:
-                await check_time(user, payload["start"], payload["end"], timezone, payload["location"])
-            except HTTPException as exc:
-                if isinstance(exc.detail, dict):
-                    card["body"] += f' {exc.detail["reason"]}'
-        items.append(await store.create_inbox_item(user, **card))
+    items, _ = await offer(user, plans, timezone)
     return {"items": items, "found": len(plans)}

@@ -33,6 +33,11 @@ def test_wording():
     assert texts(loose) == ["Swim about 2 times a week, around 7 PM"]
 
 
+def test_appointments_count_but_numbers_and_addresses_dont():
+    assert texts([event("Therapy", w, 3, 15) for w in range(1, 6)]) == ["Therapy on Thursdays, around 3 PM"]
+    assert texts([event("Dentist 416-555-0199, 12 King Street", w, 1) for w in range(1, 6)]) == ["Dentist on Tuesdays, around 6 PM"]
+
+
 def test_not_habits():
     assert texts([event("Coffee", w, 1) for w in (1, 2)]) == []  # too few
     assert texts([event("Pottery", w, 1) for w in (5, 6, 7)]) == []  # stopped
@@ -40,7 +45,6 @@ def test_not_habits():
     assert texts([event("Lecture", w, 1, repeats=True) for w in range(1, 6)]) == []  # already planned
     assert texts([event("Work on: Essay", w, 1, origin="block") for w in range(1, 6)]) == []
     assert texts([event("Home game", w, 1, source={"type": "google", "writable": False}) for w in range(1, 6)]) == []
-    assert texts([event("Therapy", w, 1) for w in range(1, 6)]) == [] == texts([event("Dr. Lee", w, 1) for w in range(1, 6)])
     assert texts([event("Trip", w, 1, allDay=True) for w in range(1, 6)]) == []
 
 

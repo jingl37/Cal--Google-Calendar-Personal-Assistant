@@ -14,6 +14,8 @@ from fastapi import HTTPException
 import planner
 import store
 from routes.common import day_window, zone_for
+from routes.extract import offer
+from routes.inbox import accept_item
 from routes.events import CAL_ACCOUNT, NewEventInput, agenda_items, change_event, check_time, create_event_everywhere, drop_event
 from supabase_store import AuthUser
 
@@ -31,6 +33,9 @@ class Turn:
     def __init__(self, user: AuthUser, timezone: str):
         self.user, self.timezone = user, timezone
         self.entries: list[dict] = []
+        self.plans: list[dict] = []  # cards for plans found in a shared message
+        self.answered: dict[str, bool] = {}  # waiting plans they said yes (True) or no to
+        self.shared = False  # someone else's words: use them now, don't keep them
         self._names: dict[str, dict] = {}
         self._by_id: dict[tuple, str] = {}
 
@@ -45,7 +50,7 @@ class Turn:
     def find(self, prefix: str, name: str) -> dict:
         item = self._names.get(str(name).strip()) if str(name).strip().startswith(prefix) else None
         if not item:
-            raise Refused("No such id. Look it up first with " + ("get_schedule." if prefix == "e" else "list_tasks."))
+            raise Refused("No such id. Look it up first with " + ({"e": "get_schedule.", "t": "list_tasks."}.get(prefix, "the list of waiting plans.")))
         return item
 
     # --- shapes shown to the model ---
@@ -354,4 +359,58 @@ def build_tools(turn: Turn) -> list:
             return {"deleted": row["title"]}
         return run(work)
 
-    return [get_schedule, find_free_time, create_event, update_event, delete_event, list_tasks, add_task, update_task, block_time, delete_task]
+    def forget_message():
+        """
+        Keeps the user's message or picture out of the saved chat. Call it whenever it holds words written by someone else, such as a pasted text, email or a screenshot of a chat, even when there is no plan in it.
+        """
+        turn.shared = True
+        return {"ok": "It won't be saved. Don't quote private parts of it in your reply."}
+
+    def propose_plan(title: str, kind: str = "event", date: str = None, start_time: str = None, end_time: str = None, location: str = None):
+        """
+        Offers one plan found in a message or screenshot someone else wrote. The user sees a card with Add and Not now, and nothing is added until they say yes. Call it once for each plan.
+
+        Args:
+            title: Short name, with the people when that helps ("Dinner with Maya").
+            kind: "event" for something at a time or on a day, "todo" for something to do or hand in.
+            date: The day, YYYY-MM-DD. Leave out if the message doesn't say. Never guess.
+            start_time: Start, or when a to-do is due, as HH:MM in 24-hour time. Leave out if the message doesn't say.
+            end_time: End, as HH:MM. Leave out if the message doesn't say.
+            location: Where it is, if the message says.
+        """
+        async def work():
+            turn.shared = True
+            new, known = await offer(user, [{"kind": kind, "title": title, "date": date, "start_time": start_time,
+                                             "end_time": end_time, "location": location}], timezone)
+            if not new and not known:
+                raise Refused("Give it a title.")
+            [card] = new or known
+            if card["id"] not in {c["id"] for c in turn.plans}:
+                turn.plans.append(card)
+            return {"offered": card["title"], "details": card["body"], "id": turn.name("p", card["id"], card)}
+        return run(work)
+
+    def answer_plan(plan_id: str, add: bool):
+        """
+        Answers a waiting plan for the user, after they said yes or no to it. If they want it changed, answer with add=false and then use create_event or add_task with the change.
+
+        Args:
+            plan_id: The id from the list of waiting plans, such as p1.
+            add: True to add it, false to drop it.
+        """
+        async def work():
+            card = await store.get_inbox_item(user, turn.find("p", plan_id)["id"])
+            if card["status"] != "pending":
+                raise Refused("That one was already answered.")
+            if any(card["id"] == found["id"] for found in turn.plans):
+                raise Refused("You only just found that one. Wait for the user to answer.")
+            if not add:
+                await store.resolve_inbox_item(user, card["id"], "dismissed")
+                turn.answered[card["id"]] = False
+                return {"dropped": card["title"]}
+            turn.entries.extend((await accept_item(user, card))["entries"])
+            turn.answered[card["id"]] = True
+            return {"added": card["title"]}
+        return run(work)
+
+    return [forget_message, propose_plan, answer_plan, get_schedule, find_free_time, create_event, update_event, delete_event, list_tasks, add_task, update_task, block_time, delete_task]

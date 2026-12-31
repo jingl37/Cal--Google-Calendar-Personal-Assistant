@@ -159,9 +159,6 @@ export default function MeScreen() {
         <Row icon="sun" label="Plan something fun" onPress={() => router.push('/ideas')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
-        <Row icon="tray" label="Plans from a message" onPress={() => router.push('/capture')}>
-          <Icon name="arrow" size={20} color={palette.textMuted} />
-        </Row>
         <Row icon="camera" label="Schedule or syllabus" onPress={() => router.push('/import')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
