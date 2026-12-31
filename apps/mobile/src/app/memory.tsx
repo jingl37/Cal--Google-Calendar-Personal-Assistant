@@ -7,16 +7,17 @@ import { brain } from '@/components/dado/brain';
 import { Dado } from '@/components/dado/dado';
 import { Icon } from '@/components/icons';
 import { Confirm, inputStyle, Notice, RoundButton, Tap } from '@/components/ui';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, query } from '@/lib/api';
 import { useLayout } from '@/lib/layout';
+import { deviceTimeZone } from '@/lib/time';
 import type { Profile } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
 import { useUndo } from '@/lib/undo';
 
-type Fact = { id: string; fact: string; source?: string; created_at?: string };
+type Fact = { id: string; fact: string; kind?: 'habit' | 'fact' };
 
 /**
- * What Dado knows: every fact it has picked up, each with Forget.
+ * What Dado knows: habits it noticed and facts from chats, each with Forget.
  * This page is the privacy promise, so nothing Dado remembers is hidden.
  */
 export default function MemoryScreen() {
@@ -32,7 +33,7 @@ export default function MemoryScreen() {
     let live = true;
     (async () => {
       try {
-        const list = await api<Fact[] | { facts: Fact[] }>('/api/memory');
+        const list = await api<Fact[] | { facts: Fact[] }>(`/api/memory${query({ timezone: deviceTimeZone() })}`);
         if (live) setFacts(Array.isArray(list) ? list : list.facts);
       } catch (caught) {
         if (caught instanceof ApiError && caught.status === 404) {
@@ -55,8 +56,8 @@ export default function MemoryScreen() {
     setFacts((list) => list?.filter((f) => f.id !== fact.id) ?? null);
     brain.play(['nope', 1200]);
     try {
-      await api(`/api/memory/${encodeURIComponent(fact.id)}`, { method: 'DELETE' });
-      toast({ message: 'Forgotten' });
+      const result = await api<{ action_id?: string | null }>(`/api/memory/${encodeURIComponent(fact.id)}`, { method: 'DELETE' });
+      toast({ message: 'Forgotten', actionIds: result.action_id ? [result.action_id] : undefined, onUndone: () => setFacts(before) });
     } catch (caught) {
       setFacts(before);
       toast({ message: caught instanceof ApiError ? caught.message : 'Couldn\u2019t forget that. Try again.' });
@@ -64,6 +65,23 @@ export default function MemoryScreen() {
   }
 
   const shown = (facts ?? []).filter((f) => f.fact.toLowerCase().includes(search.trim().toLowerCase()));
+
+  const groups = [
+    { title: 'Habits I noticed', list: shown.filter((f) => f.kind === 'habit') },
+    { title: 'From our chats', list: shown.filter((f) => f.kind !== 'habit') },
+  ].filter((group) => group.list.length > 0);
+
+  const row = (fact: Fact, i: number) => (
+    <View key={fact.id} style={[styles.row, i > 0 && styles.hairline]}>
+      <Text style={[type.body, { flex: 1, color: palette.text }]}>{fact.fact}</Text>
+      {canForget ? (
+        // A habit comes back with Undo, so only facts ask first.
+        <Tap label={`Forget ${fact.fact}`} onPress={() => (fact.kind === 'habit' ? forget(fact) : setForgetting(fact))} style={styles.forget}>
+          <Text style={[type.strong, { fontSize: 15, color: palette.text }]}>Forget</Text>
+        </Tap>
+      ) : null}
+    </View>
+  );
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
@@ -76,7 +94,7 @@ export default function MemoryScreen() {
         <View style={styles.intro}>
           <Dado size={96} />
           <Text style={[type.body, { color: palette.textMuted, flex: 1 }]}>
-            I learn from our chats so my ideas fit you. Forget anything that&apos;s wrong or private.
+            I learn from our chats and your calendar so my ideas fit you. Forget anything that&apos;s wrong or private.
           </Text>
         </View>
 
@@ -85,13 +103,13 @@ export default function MemoryScreen() {
             accessibilityLabel="Search what Dado knows" style={[inputStyle, { backgroundColor: palette.surface }]} />
         )}
 
-        <View style={styles.frame}>
+        {groups.length < 2 && <View style={styles.frame}>
           {error ? <View style={styles.row}><Notice tone="danger" text={error} style={{ marginTop: 0 }} /></View> : null}
           {facts === null && !error ? <View style={styles.row}><Text style={[type.body, { color: palette.textMuted }]}>Loading…</Text></View> : null}
           {facts && facts.length === 0 ? (
             <View style={[styles.row, { flexDirection: 'column', alignItems: 'flex-start', gap: 10 }]}>
               <Text style={[type.strong, { color: palette.text }]}>Nothing yet</Text>
-              <Text style={[type.small, { color: palette.textMuted }]}>Tell Dado about your classes, your gym days or your favorite study spot, and it shows up here.</Text>
+              <Text style={[type.small, { color: palette.textMuted }]}>Tell Dado about your week or your favorite coffee spot, and it shows up here. So do habits, once I spot a few weeks of them.</Text>
               <Tap label="Chat with Dado" onPress={() => router.push('/chat')} style={styles.cta}>
                 <Text style={[type.strong, { color: palette.white }]}>Chat with Dado</Text>
               </Tap>
@@ -100,20 +118,14 @@ export default function MemoryScreen() {
           {facts && facts.length > 0 && shown.length === 0 ? (
             <View style={styles.row}><Text style={[type.body, { color: palette.textMuted }]}>Nothing matches &ldquo;{search}&rdquo;.</Text></View>
           ) : null}
-          {shown.map((fact, i) => (
-            <View key={fact.id} style={[styles.row, i > 0 && styles.hairline]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[type.body, { color: palette.text }]}>{fact.fact}</Text>
-                {fact.source ? <Text style={[type.caption, { color: palette.textMuted }]}>{fact.source}</Text> : null}
-              </View>
-              {canForget ? (
-                <Tap label={`Forget ${fact.fact}`} onPress={() => setForgetting(fact)} style={styles.forget}>
-                  <Text style={[type.strong, { fontSize: 15, color: palette.text }]}>Forget</Text>
-                </Tap>
-              ) : null}
-            </View>
-          ))}
-        </View>
+          {groups.length === 1 ? groups[0].list.map(row) : null}
+        </View>}
+        {groups.length > 1 ? groups.map((group) => (
+          <View key={group.title} style={{ gap: 10 }}>
+            <Text accessibilityRole="header" style={[type.heading, { color: palette.text, paddingHorizontal: 4 }]}>{group.title}</Text>
+            <View style={styles.frame}>{group.list.map(row)}</View>
+          </View>
+        )) : null}
         {!canForget && facts && facts.length > 0 ? <Notice text="Forgetting single facts arrives with the next server update." /> : null}
       </ScrollView>
 

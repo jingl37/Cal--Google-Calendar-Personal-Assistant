@@ -92,7 +92,7 @@ async def undo_action(user: AuthUser, action_id: str) -> dict:
         restored = await _undo_google(entry)
         if restored:
             sync.mark_own(user, restored["id"])
-    else:
+    elif kind != "habit":  # a forgotten habit comes back once this entry is marked undone
         raise HTTPException(status_code=400, detail="Cal can't undo that kind of change yet.")
 
     await rest(user, "PATCH", "action_log", params={"id": f"eq.{action_id}"}, payload={"undone_at": now_iso()})

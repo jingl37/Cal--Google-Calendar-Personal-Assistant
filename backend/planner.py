@@ -13,6 +13,7 @@ from datetime import datetime, time, timedelta, timezone as tz
 
 from fastapi import HTTPException
 
+import habits
 import proactive
 import store
 from accounts import list_calendars
@@ -97,7 +98,11 @@ async def _propose(user: AuthUser, task: dict, minutes: int, now: datetime, time
     first, last = proactive.work_hours(profile)
     if first < time(9) and preference_warnings("2026-01-01T08:00:00", "2026-01-01T08:30:00"):
         first = time(9)  # they told Cal they avoid early mornings
-    blocks = proactive.plan_blocks(minutes, items, now, until, timezone, (first, last))
+    # Leave the usual gym hour alone, unless the work doesn't fit without it.
+    usual = habits.usual_times(await habits.habits_or_none(user, timezone), now, until, timezone)
+    blocks = proactive.plan_blocks(minutes, [*items, *usual], now, until, timezone, (first, last))
+    if usual and proactive.planned_minutes(blocks) < minutes:
+        blocks = proactive.plan_blocks(minutes, items, now, until, timezone, (first, last))
     return {"task": task, "minutes": minutes, "proposed_blocks": blocks}
 
 

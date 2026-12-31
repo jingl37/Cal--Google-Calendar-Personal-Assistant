@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+import habits
 import llm
 from agent_tools import Turn, build_tools
 from calendar_assist import CURRENT_ACCOUNTS
@@ -131,6 +132,7 @@ async def chat_turn(input_data: ChatInput, user: AuthUser, attachment: Attachmen
     # now, and Cal answers questions about times that have already passed.
     current_time = now_local.strftime("%-I:%M %p")
     # Give each model request the current conversation and any pending import.
+    noticed = [habit["text"] for habit in await habits.habits_or_none(user, input_data.timezone)]
     voice = VOICES.get(profile.get("dado_voice") or "cheerful", VOICES["cheerful"])
     has_google = bool(CURRENT_ACCOUNTS.get())
     calendar_note = ("" if has_google else
@@ -156,6 +158,9 @@ Recent conversation memory:
 {context}
 
 Long-term user profile: {json.dumps(profile)}
+
+Habits you noticed in their calendar: {json.dumps(noticed)}
+Use these to suggest times and lengths that suit them, and to keep their usual times free. They are guesses, so never add an event because of one without asking. If they ask what you know about them, mention the ones that matter and that they can forget any of them under Me, What Dado knows.
 
 Pending class-schedule import, if any:
 {json.dumps(conversation.get('pending_schedule', {}))}
