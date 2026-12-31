@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import config  # noqa: F401  (loads .env before anything reads settings)
 import alerts
 from routes import (
-    accounts, actions, brief, chat, conversations, device_calendar, devices, events, google_push, inbox, memory,
+    accounts, actions, brief, chat, conversations, device_calendar, devices, events, extract, google_push, inbox, memory,
     profile, schedule, tasks, voice,
 )
 
@@ -49,7 +49,7 @@ app.add_middleware(
 
 # device_calendar goes before accounts, whose /{account_id} paths would catch "device".
 for module in (profile, device_calendar, accounts, events, tasks, inbox, actions, brief, conversations, schedule, chat,
-               devices, google_push, memory, voice):
+               devices, extract, google_push, memory, voice):
     app.include_router(module.router)
 
 

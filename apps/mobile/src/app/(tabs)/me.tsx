@@ -156,7 +156,10 @@ export default function MeScreen() {
         <Row icon="heart" label="What Dado knows" onPress={() => router.push('/memory')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
-        <Row icon="camera" label="Add a class schedule" onPress={() => router.push('/import')}>
+        <Row icon="tray" label="Plans from a message" onPress={() => router.push('/capture')}>
+          <Icon name="arrow" size={20} color={palette.textMuted} />
+        </Row>
+        <Row icon="camera" label="Schedule or syllabus" onPress={() => router.push('/import')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
         <Row icon="sparkle" label="Run setup again" onPress={() => router.push('/welcome')}>

@@ -159,7 +159,7 @@ Long-term user profile: {json.dumps(profile)}
 
 Pending class-schedule import, if any:
 {json.dumps(conversation.get('pending_schedule', {}))}
-If there is a pending class-schedule import, ask for missing term dates or locations. Do not create any imported class events until the user explicitly confirms with a clear instruction such as “add all classes.” Once they confirm and all required dates are known, create every class with create_event as a weekly repeating event through the term."""
+If there is a pending class-schedule import, ask for missing term dates or locations. Do not create any imported class events until the user explicitly confirms with a clear instruction such as “add all.” Once they confirm and all required dates are known, create every class with create_event as a weekly repeating event through the term, every exam with create_event, and every deadline with add_task."""
     if attachment:
         instruction += """
 
