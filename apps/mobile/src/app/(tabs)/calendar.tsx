@@ -192,13 +192,12 @@ export default function CalendarScreen() {
               </View>
             )}
           </View>
-          {clash ? <Notice text="Two things overlap on this day. Tap one to move it, or ask Dado." /> : null}
+          {clash ? <Notice text="Two things overlap on this day." /> : null}
           {agenda.data && events.length === 0 && (
             <Tap label="Add your class schedule" hint="Pick a photo, screenshot or PDF" onPress={() => router.push('/import')} style={styles.importRow}>
               <View style={styles.importIcon}><Icon name="camera" /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[type.strong, { color: palette.text }]}>Add your class schedule</Text>
-                <Text style={[type.small, { color: palette.textMuted }]}>Snap your timetable or syllabus and Dado fills your week</Text>
               </View>
               <Icon name="arrow" size={20} color={palette.textMuted} />
             </Tap>
@@ -242,14 +241,14 @@ export default function CalendarScreen() {
                 onPress={() => { const e = open; setOpen(null); setWhole(false); setTimeout(() => setConfirming(e), 250); }} />
             )}
             {open.source.writable && open.repeats && (
-              <SheetRow icon={<Icon name="trash" color={palette.danger} />} label="Delete every one" detail="Past and future" tone="danger"
+              <SheetRow icon={<Icon name="trash" color={palette.danger} />} label="Delete every one" tone="danger"
                 onPress={() => { const e = open; setOpen(null); setWhole(true); setTimeout(() => setConfirming(e), 250); }} />
             )}
           </View>
         )}
       </Sheet>
       <Confirm visible={!!confirming} title={whole ? `Delete every "${confirming?.title}"?` : `Delete "${confirming?.title}"?`}
-        body={confirming?.source.type === 'google' ? 'It is removed from Google Calendar too. You can undo for a few seconds.' : 'You can undo this for a few seconds after.'}
+        body={confirming?.source.type === 'google' ? 'It is removed from Google Calendar too.' : undefined}
         confirmLabel={whole ? 'Delete every one' : 'Delete event'} onConfirm={() => confirming && remove(confirming, whole)} onCancel={() => setConfirming(null)} />
     </Screen>
   );

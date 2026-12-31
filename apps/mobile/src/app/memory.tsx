@@ -93,9 +93,6 @@ export default function MemoryScreen() {
       <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: 760 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
           <Dado size={96} />
-          <Text style={[type.body, { color: palette.textMuted, flex: 1 }]}>
-            I learn from our chats and your calendar so my ideas fit you. Forget anything that&apos;s wrong or private.
-          </Text>
         </View>
 
         {(facts?.length ?? 0) > 6 && (
@@ -109,7 +106,6 @@ export default function MemoryScreen() {
           {facts && facts.length === 0 ? (
             <View style={[styles.row, { flexDirection: 'column', alignItems: 'flex-start', gap: 10 }]}>
               <Text style={[type.strong, { color: palette.text }]}>Nothing yet</Text>
-              <Text style={[type.small, { color: palette.textMuted }]}>Tell Dado about your week or your favorite coffee spot, and it shows up here. So do habits, once I spot a few weeks of them.</Text>
               <Tap label="Chat with Dado" onPress={() => router.push('/chat')} style={styles.cta}>
                 <Text style={[type.strong, { color: palette.white }]}>Chat with Dado</Text>
               </Tap>
@@ -139,7 +135,7 @@ export default function MemoryScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingVertical: space.md },
   body: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: space.xl, paddingBottom: 40, gap: 16 },
-  intro: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  intro: { alignItems: 'center' },
   frame: { backgroundColor: palette.surface, borderRadius: 24, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 12 },
   hairline: { borderTopWidth: 1, borderTopColor: palette.line },

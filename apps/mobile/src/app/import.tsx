@@ -192,17 +192,15 @@ export default function ImportScreen() {
           <>
             <View style={{ alignItems: 'center', gap: 12 }}>
               <Dado size={190} />
-              <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>
-                {stage === 'reading'
-                  ? `Reading ${picked?.name ?? 'your schedule'}\u2026 This takes a few seconds.`
-                  : 'A timetable, course schedule or syllabus works. I look for classes, exams and due dates, and show you everything before it\u2019s added.'}
-              </Text>
+              {stage === 'reading' ? (
+                <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>{`Reading ${picked?.name ?? 'your schedule'}\u2026`}</Text>
+              ) : null}
             </View>
             {stage === 'pick' && (
               <Card style={{ gap: 4 }}>
-                {canTakePhotos && <PickRow icon="camera" title="Take a photo" detail="Paper schedule or a screen" onPress={() => choose('camera')} />}
-                <PickRow icon="image" title="Choose a photo or screenshot" detail="From your photos" onPress={() => choose('photos')} />
-                <PickRow icon="file" title="Choose a PDF" detail="A syllabus or registration page" onPress={() => choose('files')} />
+                {canTakePhotos && <PickRow icon="camera" title="Take a photo" onPress={() => choose('camera')} />}
+                <PickRow icon="image" title="Choose a photo or screenshot" onPress={() => choose('photos')} />
+                <PickRow icon="file" title="Choose a PDF" onPress={() => choose('files')} />
               </Card>
             )}
           </>
@@ -210,10 +208,12 @@ export default function ImportScreen() {
 
         {(stage === 'review' || stage === 'adding') && (
           <>
-            <Text style={[type.body, { color: palette.textMuted }]}>
-              {listed ? `I found ${listed}. Tap one to fix it.` : 'Everything is removed. Undo, or pick a different file.'}
-              {draft?.past ? ` I left out ${plural(draft.past, 'date that has', 'dates that have')} already passed.` : ''}
-            </Text>
+            {!listed || draft?.past ? (
+              <Text style={[type.body, { color: palette.textMuted }]}>
+                {[listed ? '' : 'Everything is removed.', draft?.past ? `I left out ${plural(draft.past, 'date that has', 'dates that have')} already passed.` : '']
+                  .filter(Boolean).join(' ')}
+              </Text>
+            ) : null}
             {classes.length > 0 && <Card style={{ gap: space.md }}>
               <Text style={[type.heading, { color: palette.text }]}>Your term</Text>
               <View style={{ flexDirection: 'row', gap: space.md }}>
@@ -271,7 +271,7 @@ export default function ImportScreen() {
             <Dado size={220} />
             <Text accessibilityRole="header" style={[type.title, { fontSize: 32, color: palette.text, textAlign: 'center' }]}>You&apos;re all set!</Text>
             <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>
-              {`Added ${added}. ${deadlines.length ? 'Due dates are in your to-dos. ' : ''}You can undo for a few seconds.`}
+              {`Added ${added}.${deadlines.length ? ' Due dates are in your to-dos.' : ''}`}
             </Text>
           </View>
         )}
@@ -298,14 +298,11 @@ export default function ImportScreen() {
   );
 }
 
-function PickRow({ icon, title, detail, onPress }: { icon: IconName; title: string; detail: string; onPress: () => void }) {
+function PickRow({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
   return (
     <Tap label={title} onPress={onPress} style={styles.pick}>
       <View style={styles.pickIcon}><Icon name={icon} /></View>
-      <View style={{ flex: 1 }}>
-        <Text style={[type.strong, { color: palette.text }]}>{title}</Text>
-        <Text style={[type.caption, { color: palette.textMuted }]}>{detail}</Text>
-      </View>
+      <Text style={[type.strong, { flex: 1, color: palette.text }]}>{title}</Text>
       <Icon name="arrow" size={20} color={palette.textMuted} />
     </Tap>
   );
@@ -418,7 +415,7 @@ const styles = StyleSheet.create({
   body: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: space.xl, paddingBottom: 32, gap: 18 },
   footer: { paddingHorizontal: space.xl, paddingBottom: space.md, paddingTop: space.sm },
   grid: { gap: 10, justifyContent: 'space-between' },
-  pick: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  pick: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14 },
   pickIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: palette.limeSoft, alignItems: 'center', justifyContent: 'center' },
   classCard: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 24, backgroundColor: palette.surface },
   datedRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 18, paddingRight: 10, borderRadius: 24, backgroundColor: palette.surface },

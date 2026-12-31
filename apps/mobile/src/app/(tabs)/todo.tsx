@@ -167,7 +167,6 @@ export default function TodoScreen() {
       {isToday && new Date().getHours() >= CHECK_IN_HOUR && open.length > 0 && (
         <Card style={{ gap: 12 }}>
           <Text style={[type.heading, { color: palette.text }]}>{open.length} left for today. Did you finish?</Text>
-          <Text style={[type.small, { color: palette.textMuted }]}>Tick what you did. I can move the rest to tomorrow.</Text>
           <Button label="Move the rest to tomorrow" height={50} onPress={rollAll} />
         </Card>
       )}
@@ -207,7 +206,6 @@ export default function TodoScreen() {
         {agenda.data && total === 0 && !adding ? (
           <Tap label="Add a to-do" onPress={() => { setAdding(true); setTimeout(() => input.current?.focus(), 50); }} style={styles.empty}>
             <Text style={[type.strong, { color: palette.text }]}>{isToday ? 'Nothing on your list yet' : 'Nothing planned for this day'}</Text>
-            <Text style={[type.small, { color: palette.textMuted }]}>Tap + or tell Dado, like &quot;remind me to call Grandma at 7&quot;.</Text>
           </Tap>
         ) : null}
         {tasks.map(row)}
@@ -257,7 +255,7 @@ export default function TodoScreen() {
       <Confirm visible={!!asking} title={asking?.title ?? ''} body={asking?.body} tone="primary"
         confirmLabel={asking?.can_block ? 'Block the time' : 'Got it'} cancelLabel="Not now"
         onConfirm={() => { if (asking?.can_block) blockAsked(asking); else setAsking(null); }} onCancel={() => setAsking(null)} />
-      <Confirm visible={!!confirming} title={`Delete "${confirming?.title}"?`} body="You can undo this for a few seconds after."
+      <Confirm visible={!!confirming} title={`Delete "${confirming?.title}"?`}
         confirmLabel="Delete to-do" onConfirm={() => confirming && remove(confirming)} onCancel={() => setConfirming(null)} />
     </Screen>
   );

@@ -67,7 +67,6 @@ export default function InboxSheet() {
         <View style={styles.empty}>
           <Dado size={150} mood="happy" />
           <Text style={[type.heading, { color: palette.text }]}>All caught up</Text>
-          <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>Plans I find, deadlines at risk and double bookings show up here.</Text>
         </View>
       )}
       {items.map((item) => {

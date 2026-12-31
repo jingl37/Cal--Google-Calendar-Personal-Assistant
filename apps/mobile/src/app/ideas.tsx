@@ -15,7 +15,7 @@ import { palette, space, type } from '@/lib/theme';
 import { useUndo } from '@/lib/undo';
 
 type Idea = { title: string; why: string; start: string; end: string };
-type Answer = { ideas: Idea[]; free: boolean; knows_you: boolean };
+type Answer = { ideas: Idea[]; free: boolean };
 
 /** Something fun for your free time, matched to what Dado knows. You pick what goes on the calendar. */
 export default function IdeasScreen() {
@@ -85,9 +85,9 @@ export default function IdeasScreen() {
 
   const ideas = answer?.ideas ?? [];
   const line = thinking ? 'Let me think\u2026'
-    : error ?? (!answer?.free ? 'Your week is full. I\u2019ll have ideas once you have a free evening.'
+    : error ?? (!answer?.free ? 'Your week is full.'
       : ideas.length === 0 ? 'Want me to try again?'
-        : answer.knows_you ? 'Here\u2019s what I\u2019d do with your free time.' : 'Tell me what you like, and my ideas get better.');
+        : null);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
@@ -99,7 +99,7 @@ export default function IdeasScreen() {
       <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: 760 }]}>
         <View style={styles.intro}>
           <Dado size={96} mood={thinking ? 'focus' : null} />
-          <Text accessibilityLiveRegion="polite" style={[type.body, { color: palette.text, flex: 1 }]}>{line}</Text>
+          {line ? <Text accessibilityLiveRegion="polite" style={[type.body, { color: palette.text, textAlign: 'center' }]}>{line}</Text> : null}
         </View>
         {ideas.map((idea) => {
           const done = added.includes(idea.title);
@@ -131,6 +131,6 @@ export default function IdeasScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingVertical: space.md },
   body: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: space.xl, paddingBottom: 40, gap: 16 },
-  intro: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  intro: { alignItems: 'center', gap: 8 },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
 });

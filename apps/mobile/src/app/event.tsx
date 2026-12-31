@@ -195,7 +195,7 @@ export default function EventScreen() {
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
                   <Text style={[type.body, { color: palette.text }]}>Only in Cal</Text>
-                  <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>{onlyCal ? 'Stays out of Google Calendar' : `Also goes to ${defaultCalendar.name}`}</Text>
+                  {onlyCal ? null : <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>{`Also goes to ${defaultCalendar.name}`}</Text>}
                 </View>
                 <Toggle label="Only in Cal" value={onlyCal} onChange={edit(setOnlyCal)} />
               </View>

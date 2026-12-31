@@ -150,7 +150,7 @@ export default function WelcomeScreen() {
 
           {step === 'name' && (
             <>
-              <Title text="Hi! I'm Dado." sub="I'll keep track of your classes, plans and to-dos. Setup takes about a minute." />
+              <Title text="Hi! I'm Dado." />
               <Card style={{ gap: space.md }}>
                 <Field label="What should I call you?">
                   <TextInput value={name} onChangeText={setName} placeholder="First name" placeholderTextColor={palette.textMuted}
@@ -163,15 +163,15 @@ export default function WelcomeScreen() {
 
           {step === 'calendars' && (
             <>
-              <Title text={`Where do your plans live${name ? `, ${name.trim()}` : ''}?`} sub="Connect as many as you like. I'll show them all in one week." />
+              <Title text={`Where do your plans live${name ? `, ${name.trim()}` : ''}?`} />
               <Card style={{ gap: 4 }}>
                 <Source icon={<GoogleMark size={24} />} title="Google Calendar"
-                  detail={connectedGoogle.length ? connectedGoogle.map((a) => a.account_email).join(', ') : 'Personal, school or work'}
+                  detail={connectedGoogle.length ? connectedGoogle.map((a) => a.account_email).join(', ') : undefined}
                   done={connectedGoogle.length > 0} action={connectedGoogle.length ? 'Add another' : 'Connect'}
                   busy={google.busy} onPress={google.connect} />
                 {deviceCalendarsSupported && (
                   <Source icon={<AppleMark size={22} />} title={Platform.OS === 'ios' ? 'Apple Calendar' : 'Calendars on this phone'}
-                    detail={phone.enabled ? `${phone.calendars.length} calendar${phone.calendars.length === 1 ? '' : 's'} on this phone` : 'iCloud and anything else on this phone'}
+                    detail={phone.enabled ? `${phone.calendars.length} calendar${phone.calendars.length === 1 ? '' : 's'} on this phone` : undefined}
                     done={phone.enabled} action={phone.enabled ? 'On' : 'Allow'}
                     onPress={async () => {
                       if (phone.enabled) return;
@@ -180,7 +180,7 @@ export default function WelcomeScreen() {
                       if (ok) { brain.play(['happy', 1800]); haptic.success(); sendDeviceEvents().catch(() => {}); } else setProblem('No problem. You can allow it later in Settings.');
                     }} />
                 )}
-                <Source icon={<Icon name="camera" />} title="Class schedule or syllabus" detail="Snap it after setup and I'll add every class"
+                <Source icon={<Icon name="camera" />} title="Class schedule or syllabus"
                   action="Later" muted onPress={() => setProblem('You\u2019ll see "Add my class schedule" at the end.')} />
               </Card>
               {google.error ? <Notice tone="danger" text={google.error} /> : null}
@@ -189,7 +189,7 @@ export default function WelcomeScreen() {
 
           {step === 'default' && (
             <>
-              <Title text="Where should new plans go?" sub="When you ask me to add something, it goes to Cal and to this calendar." />
+              <Title text="Where should new plans go?" />
               <Card style={{ gap: 2 }}>
                 {writable.map((calendar) => {
                   const selected = (defaultId ?? accounts?.default_calendar_id) === calendar.id;
@@ -200,9 +200,7 @@ export default function WelcomeScreen() {
                       <View style={[styles.swatch, { backgroundColor: calendar.color || palette.lime }]} />
                       <View style={{ flex: 1 }}>
                         <Text style={[type.strong, { color: palette.text }]} numberOfLines={1}>{isCal ? 'Only in Cal' : calendar.name}</Text>
-                        <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>
-                          {isCal ? 'Keep new plans private to this app' : accounts?.accounts.find((a) => a.id === calendar.account_id)?.account_email}
-                        </Text>
+                        {isCal ? null : <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>{accounts?.accounts.find((a) => a.id === calendar.account_id)?.account_email}</Text>}
                       </View>
                       <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <Icon name="check" size={16} color={palette.white} weight={3} /> : null}</View>
                     </Tap>
@@ -214,14 +212,14 @@ export default function WelcomeScreen() {
 
           {step === 'rhythm' && (
             <>
-              <Title text="When should I nudge you?" sub="One brief in the morning and a check-in before bed. I stay quiet in between unless something clashes." />
+              <Title text="When should I nudge you?" />
               <Card style={{ gap: space.lg }}>
                 <Field label="Morning brief">
                   <View style={styles.chips}>
                     {BRIEF.map(([value, label]) => <Chip key={value} label={label} selected={brief === value} onPress={() => setBrief(value)} />)}
                   </View>
                 </Field>
-                <Field label="Quiet hours" hint="I sleep and hold anything that isn't urgent.">
+                <Field label="Quiet hours">
                   <View style={styles.chips}>
                     {QUIET.map(([start, end, label]) => (
                       <Chip key={start} label={label} selected={quiet[0] === start} onPress={() => { setQuiet([start, end]); brain.play(['sleep', 1200]); }} />
@@ -247,7 +245,7 @@ export default function WelcomeScreen() {
 
           {step === 'done' && (
             <>
-              <Title text={`You're all set${name ? `, ${name.trim()}` : ''}!`} sub="Got a class schedule or syllabus? Snap it and I'll fill in your term." />
+              <Title text={`You're all set${name ? `, ${name.trim()}` : ''}!`} />
               <View style={{ gap: space.sm }}>
                 <Button label="Add my class schedule" onPress={() => { router.back(); router.push('/import'); }} />
                 <Button label="Go to Cal" kind="soft" onPress={() => router.back()} />
@@ -268,24 +266,23 @@ export default function WelcomeScreen() {
   );
 }
 
-function Title({ text, sub }: { text: string; sub: string }) {
+function Title({ text }: { text: string }) {
   return (
     <View style={{ gap: 8 }}>
       <Text accessibilityRole="header" style={[type.title, { fontSize: 32, lineHeight: 36, color: palette.text, textAlign: 'center' }]}>{text}</Text>
-      <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>{sub}</Text>
     </View>
   );
 }
 
 function Source({ icon, title, detail, action, done, busy, muted, onPress }: {
-  icon: React.ReactNode; title: string; detail: string; action: string; done?: boolean; busy?: boolean; muted?: boolean; onPress: () => void;
+  icon: React.ReactNode; title: string; detail?: string; action: string; done?: boolean; busy?: boolean; muted?: boolean; onPress: () => void;
 }) {
   return (
     <View style={styles.source}>
       <View style={styles.sourceIcon}>{icon}</View>
       <View style={{ flex: 1 }}>
         <Text style={[type.strong, { color: palette.text }]}>{title}</Text>
-        <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={2}>{detail}</Text>
+        {detail ? <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={2}>{detail}</Text> : null}
       </View>
       <Tap label={`${action} ${title}`} onPress={onPress} disabled={busy}
         style={[styles.sourceButton, { backgroundColor: done ? palette.limeSoft : muted ? palette.background : palette.text }]}>

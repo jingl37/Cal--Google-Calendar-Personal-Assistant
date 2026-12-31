@@ -88,7 +88,6 @@ export default function CaptureScreen() {
               <Button label="Choose a screenshot" kind="soft" height={50} onPress={choose} />
             )}
           </Card>
-          <Text style={[type.small, { color: palette.textMuted, textAlign: 'center' }]}>Cal reads it once and doesn&apos;t keep it. Nothing is added until you say yes.</Text>
         </ScrollView>
         <View style={[styles.footer, wide && { maxWidth: 720 }]}>
           <Button label="Find the plans" busy={busy} onPress={find} />

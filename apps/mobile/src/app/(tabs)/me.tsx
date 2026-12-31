@@ -224,14 +224,12 @@ export default function MeScreen() {
       </Tap>
 
       <Sheet visible={sheet === 'quiet'} onClose={() => setSheet(null)} title="Quiet hours">
-        <Text style={[type.small, { color: palette.textMuted, marginBottom: space.sm }]}>Dado sleeps and holds anything that isn&apos;t urgent.</Text>
         {QUIET.map(([start, end]) => (
           <SheetRow key={start} label={`${clock(start)} to ${clock(end)}`} icon={p?.quiet_start?.startsWith(start) ? <Icon name="check" weight={2.6} /> : <Icon name="moon" />}
             onPress={() => { setSheet(null); brain.play(['sleep', 1500]); saveProfile({ quiet_start: start, quiet_end: end }); }} />
         ))}
       </Sheet>
       <Sheet visible={sheet === 'brief'} onClose={() => setSheet(null)} title="Morning brief">
-        <Text style={[type.small, { color: palette.textMuted, marginBottom: space.sm }]}>Once a day, Dado sums up your day and anything that can wait.</Text>
         {BRIEF.map((time) => (
           <SheetRow key={time} label={clock(time)} icon={p?.morning_brief_time?.startsWith(time) ? <Icon name="check" weight={2.6} /> : <Icon name="sun" />}
             onPress={() => { setSheet(null); brain.play(['newday', 1600]); saveProfile({ morning_brief_time: time }); }} />
@@ -245,7 +243,7 @@ export default function MeScreen() {
           ))}
         </ScrollView>
       </Sheet>
-      <Confirm visible={confirm === 'signout'} title="Log out of Cal?" body="Your calendars and to-dos stay saved for next time."
+      <Confirm visible={confirm === 'signout'} title="Log out of Cal?"
         confirmLabel="Log out" cancelLabel="Stay" onConfirm={() => { setConfirm(null); forgetDevice().finally(() => supabase.auth.signOut()); }} onCancel={() => setConfirm(null)} />
       <Confirm visible={!!confirm && confirm !== 'signout'} title={`Remove ${confirm && confirm !== 'signout' ? confirm.account_email : ''}?`}
         body="Cal stops reading this account. Nothing is deleted from Google."
