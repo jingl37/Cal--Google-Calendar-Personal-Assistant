@@ -14,6 +14,19 @@ const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
 export type SignInResult = { ok: true } | { ok: false; message: string } | { ok: false; cancelled: true };
 
 /**
+ * Where Google sign-in comes back to on the phone.
+ *
+ * In Expo Go the app's own address holds the Mac's IP (exp://10.0.0.5:8081/...).
+ * Supabase refuses every IP address except this device's own, even when the
+ * Redirect URLs list allows it, and sends people to the Site URL instead.
+ * iOS closes the sign-in window on the exp:// part alone and hands the address
+ * to the app without opening it, so 127.0.0.1 works in place of the Mac's IP.
+ */
+export function phoneReturnAddress(address: string): string {
+  return Platform.OS === 'ios' ? address.replace(/^(exps?:\/\/)\d{1,3}(\.\d{1,3}){3}(?=[:/]|$)/, (_, scheme) => `${scheme}127.0.0.1`) : address;
+}
+
+/**
  * Sign in with Google and connect that Google Calendar in the same step.
  * Supabase hands back Google's tokens with the session; the backend stores
  * them encrypted, so the refresh token never stays on the phone.
@@ -32,10 +45,8 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     });
     return error ? { ok: false, message: error.message } : { ok: false, cancelled: true };
   }
-  const redirectTo = Linking.createURL('auth-callback');
-  // Supabase only returns to addresses on its Redirect URLs list; otherwise it
-  // falls back to the Site URL. This prints the exact address in the Expo terminal.
-  if (__DEV__) console.log(`[Cal] Google sign-in returns to ${redirectTo}. Add it (or exp://**) to Supabase > Authentication > URL Configuration > Redirect URLs.`);
+  const redirectTo = phoneReturnAddress(Linking.createURL('auth-callback'));
+  if (__DEV__) console.log(`[Cal] Google sign-in returns to ${redirectTo}`);
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
