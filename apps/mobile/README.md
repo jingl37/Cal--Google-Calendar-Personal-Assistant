@@ -54,6 +54,21 @@ URIs, such as `http://localhost:8081/google-callback` in development.
 While the OAuth consent screen is in Testing, add each Google account you
 connect as a test user.
 
+## Put the website online
+
+`vercel.json` holds the build settings for Vercel. In the Vercel project:
+
+1. Set Root Directory to `apps/mobile`.
+2. Add `EXPO_PUBLIC_API_URL` (the backend's https address), `EXPO_PUBLIC_SUPABASE_URL`
+   and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. They end up in the page, so
+   never add a secret key there.
+
+Then allow the site's address in three places:
+
+- Backend: set `FRONTEND_URL` to it.
+- Supabase redirect URLs: the address plus `/auth-callback`.
+- Google web OAuth client redirect URIs: the address plus `/google-callback`.
+
 ## Alerts while the app is closed
 
 Push notifications don't work in Expo Go. They need:
