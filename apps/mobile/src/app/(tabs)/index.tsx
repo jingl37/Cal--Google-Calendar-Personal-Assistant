@@ -17,6 +17,8 @@ import { useApi } from '@/lib/use-api';
 import { useHoldToTalk } from '@/lib/voice';
 
 const REFRESH_MS = 60_000;
+// A longer line from Dado needs the whole row.
+const LONG_LINE = 26;
 
 /**
  * Home is Dado's room. Dado's pose follows your day (asleep in quiet hours,
@@ -88,9 +90,15 @@ export default function HomeScreen() {
                 <Text style={styles.pillText}>{data.alerts === 1 ? '1 thing needs you' : `${data.alerts} things need you`}</Text>
               </Tap>
             </Drift>
+          ) : data && !reacting && !listening && data.line.length <= LONG_LINE ? (
+            <Drift delay={1200}>
+              <Tap onPress={() => router.push('/ideas')} label="Plan something fun" style={[styles.pill, { backgroundColor: palette.lime }]}>
+                <Text style={styles.pillText}>Fun ideas</Text>
+              </Tap>
+            </Drift>
           ) : <View />}
           {!reacting && (
-            <Drift delay={400}>
+            <Drift delay={400} style={{ flexShrink: 1 }}>
               <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={[styles.pill, listening && { maxWidth: stageWidth - 60 }]}>
                 <Text style={styles.pillText} numberOfLines={2}>
                   {listening ? (voice.state === 'thinking' ? 'Got it\u2026' : voice.heard || 'I\u2019m listening\u2026')
@@ -108,7 +116,7 @@ export default function HomeScreen() {
 }
 
 /** Gently bob up and down, like the bubbles in the design. */
-function Drift({ delay, children }: { delay: number; children: React.ReactNode }) {
+function Drift({ delay, children, style }: { delay: number; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const y = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (brain.still) return;
@@ -119,7 +127,7 @@ function Drift({ delay, children }: { delay: number; children: React.ReactNode }
     loop.start();
     return () => loop.stop();
   }, [delay, y]);
-  return <Animated.View style={{ transform: [{ translateY: y }] }}>{children}</Animated.View>;
+  return <Animated.View style={[style, { transform: [{ translateY: y }] }]}>{children}</Animated.View>;
 }
 
 function Bubble({ size, label, onPress, style, delay, tail }: {
@@ -151,7 +159,7 @@ const styles = StyleSheet.create({
   bubble: { backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, ...shadow.float },
   bubbleText: { ...type.strong, fontWeight: '700', fontSize: 15, lineHeight: 19, color: palette.text, textAlign: 'center' },
   dot: { position: 'absolute', borderRadius: 18, backgroundColor: palette.surface },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 26, marginTop: 8 },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 22, paddingHorizontal: 26, marginTop: 8 },
   pill: { height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', ...shadow.float },
   pillText: { ...type.strong, fontWeight: '700', fontSize: 17, color: palette.text },
 });

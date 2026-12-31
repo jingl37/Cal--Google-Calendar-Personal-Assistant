@@ -83,7 +83,7 @@ def rounded(minutes: int) -> int:
     return ceil(minutes / 15) * 15
 
 
-def _next_quarter(moment: datetime) -> datetime:
+def next_quarter(moment: datetime) -> datetime:
     late = timedelta(minutes=moment.minute % 15, seconds=moment.second, microseconds=moment.microsecond)
     return moment + timedelta(minutes=15) - late if late else moment
 
@@ -111,7 +111,7 @@ def plan_blocks(minutes: int, items: list[dict], now: datetime, until: datetime,
     room. If it can't all fit, this returns as much as does.
     """
     zone, total = ZoneInfo(timezone), rounded(minutes)
-    local, until = _next_quarter(now.astimezone(zone)), until.astimezone(zone)
+    local, until = next_quarter(now.astimezone(zone)), until.astimezone(zone)
     # A to-do set for a time ("call Grandma at 7") needs that moment free.
     busy = [*items, *({"title": item["id"], "start": item["due"], "end": (parse(item["due"], zone) + timedelta(minutes=30)).isoformat()}
                       for item in items if item.get("kind") == "task" and item.get("status") == "open" and item.get("due")
@@ -119,7 +119,7 @@ def plan_blocks(minutes: int, items: list[dict], now: datetime, until: datetime,
     days, day = [], local.date()
     while datetime.combine(day, hours[0], zone) < until:
         start, end = max(datetime.combine(day, hours[0], zone), local), min(datetime.combine(day, hours[1], zone), until)
-        days.append([(_next_quarter(a), b) for a, b in free_gaps(busy, start, end, timezone)] if start < end else [])
+        days.append([(next_quarter(a), b) for a, b in free_gaps(busy, start, end, timezone)] if start < end else [])
         day += timedelta(days=1)
 
     def place(sizes: list[int], per_day: int) -> list[tuple[datetime, datetime]] | None:

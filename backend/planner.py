@@ -81,7 +81,7 @@ def _due(task: dict, now: datetime, timezone: str) -> datetime:
     return proactive.parse(task["due_at"], zone_for(timezone)) if task.get("due_at") else now + timedelta(days=7)
 
 
-async def _busy(user: AuthUser, now: datetime, until: datetime, timezone: str, without: set[str] = frozenset()) -> list[dict]:
+async def busy_items(user: AuthUser, now: datetime, until: datetime, timezone: str, without: set[str] = frozenset()) -> list[dict]:
     zone = zone_for(timezone)
     start = now.astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
     items = await agenda_items(user, start, max(until, now) + timedelta(days=1), timezone)
@@ -94,7 +94,7 @@ async def _propose(user: AuthUser, task: dict, minutes: int, now: datetime, time
     profile = await load_user_facts(user)
     until = min(_due(task, now, timezone), now + LOOK_AHEAD)
     replaced = {key for row in coming for key in (row["id"], row.get("external_id")) if key}
-    items = await _busy(user, now, until, timezone, replaced)
+    items = await busy_items(user, now, until, timezone, replaced)
     first, last = proactive.work_hours(profile)
     if first < time(9) and preference_warnings("2026-01-01T08:00:00", "2026-01-01T08:30:00"):
         first = time(9)  # they told Cal they avoid early mornings
@@ -180,7 +180,7 @@ async def accept(user: AuthUser, payload: dict) -> dict:
     zone = zone_for(timezone)
     coming = [r for r in await blocks_of(user, task["id"]) if _starts(r) > now]
     replaced = {key for row in coming for key in (row["id"], row.get("external_id")) if key}
-    busy = proactive.timed(await _busy(user, now, proactive.parse(blocks[-1]["end"], zone), timezone, replaced), zone)
+    busy = proactive.timed(await busy_items(user, now, proactive.parse(blocks[-1]["end"], zone), timezone, replaced), zone)
     spans = [(proactive.parse(b["start"], zone), proactive.parse(b["end"], zone)) for b in blocks]
     if any(start < now or any(s < end and start < e for s, e, _ in busy) for start, end in spans):
         minutes = payload.get("minutes") or proactive.planned_minutes(blocks)

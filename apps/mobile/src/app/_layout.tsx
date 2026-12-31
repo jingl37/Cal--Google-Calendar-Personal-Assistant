@@ -55,6 +55,7 @@ function Root() {
           <Stack.Screen name="import" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="memory" />
+          <Stack.Screen name="ideas" />
           <Stack.Screen name="inbox" options={{
             presentation: 'formSheet', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true, sheetCornerRadius: 32,
             contentStyle: { backgroundColor: palette.background },
