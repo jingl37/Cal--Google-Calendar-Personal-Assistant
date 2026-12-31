@@ -40,7 +40,7 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-web-browser',
     'expo-apple-authentication',
-    ['expo-calendar', { calendarPermission: 'Cal shows your Apple Calendar events next to your other plans.' }],
+    ['expo-calendar', { calendarPermission: 'Cal shows your Apple Calendar events next to your other plans and keeps a copy, so Dado can plan around them.' }],
     ['expo-image-picker', {
       cameraPermission: 'Snap a class schedule or syllabus and Dado adds your classes.',
       photosPermission: 'Pick a screenshot of your schedule and Dado adds your classes.',

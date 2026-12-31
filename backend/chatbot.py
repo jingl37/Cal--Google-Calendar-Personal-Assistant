@@ -8,7 +8,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import config  # noqa: F401  (loads .env before anything reads settings)
-from routes import accounts, actions, brief, chat, conversations, devices, events, inbox, profile, schedule, tasks
+from routes import (
+    accounts, actions, brief, chat, conversations, device_calendar, devices, events, google_push, inbox, memory,
+    profile, schedule, tasks, voice,
+)
 
 app = FastAPI(title="Cal API")
 
@@ -31,7 +34,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (profile, accounts, events, tasks, inbox, actions, brief, conversations, schedule, chat, devices):
+# device_calendar goes before accounts, whose /{account_id} paths would catch "device".
+for module in (profile, device_calendar, accounts, events, tasks, inbox, actions, brief, conversations, schedule, chat,
+               devices, google_push, memory, voice):
     app.include_router(module.router)
 
 

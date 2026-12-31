@@ -1,21 +1,12 @@
-"""Checks the agent runs before it writes: conflicts, travel gaps, preferences."""
+"""Checks made before a write: conflicts, travel gaps, preferences.
 
-import json
+They work on agenda items (see routes/events.py), so Google, Cal-only and
+Apple events all count.
+"""
+
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-
-from fastapi import HTTPException
-
-from calendar_assist import (
-    create_new_calendar_event,
-    delete_calendar_event,
-    get_calendar_event,
-    get_calendar_free_slot,
-    is_calendar_slot_free,
-    list_events_in_window,
-    update_calendar_event,
-)
 
 # Remembered facts for the user behind the current request. Calendar tools run
 # deep inside the agent's tool loop, so a context variable is how they reach them.
@@ -26,12 +17,9 @@ def set_user_facts(facts) -> None:
     USER_FACTS.set(tuple(facts or ()))
 
 
-def calendar_events(start: datetime, end: datetime):
-    """Read events across every account and visible calendar."""
-    try:
-        return list_events_in_window(start.isoformat(), end.isoformat())
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Calendar Error: {exc}") from exc
+# How far around a proposed time the checks need to look: the alternatives
+# reach two hours later and one hour earlier.
+LOOK_BEFORE, LOOK_AFTER = timedelta(hours=1, minutes=15), timedelta(hours=2, minutes=15)
 
 
 def _aware(text: str, timezone: str) -> datetime:
@@ -39,26 +27,21 @@ def _aware(text: str, timezone: str) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=ZoneInfo(timezone))
 
 
-def calendar_conflicts(start_text, end_text, timezone, location="", exclude_event_id=None, events=None):
-    """Find overlaps and short transitions for a proposed calendar time.
+def check_window(start_text: str, end_text: str, timezone: str) -> tuple[datetime, datetime]:
+    return _aware(start_text, timezone) - LOOK_BEFORE, _aware(end_text, timezone) + LOOK_AFTER
 
-    Callers that test several candidate times can pass a pre-fetched event
-    list covering all of them, which avoids re-querying every calendar.
-    """
+
+def calendar_conflicts(start_text, end_text, timezone, items, location="", exclude_event_id=None):
+    """Find overlaps and short transitions for a proposed calendar time."""
+    zone = ZoneInfo(timezone)
     start, end = _aware(start_text, timezone), _aware(end_text, timezone)
-    if events is None:
-        events = calendar_events(start - timedelta(minutes=15), end + timedelta(minutes=15))
     overlaps, transitions = [], []
     seen = set()
-    for event in events:
-        if event.get("id") == exclude_event_id:
+    for item in items:
+        if item.get("kind", "event") != "event" or item.get("allDay") or item["id"] == exclude_event_id:
             continue
-        event_start = event.get("start", {}).get("dateTime")
-        event_end = event.get("end", {}).get("dateTime")
-        if not event_start or not event_end:
-            continue
-        event_start, event_end = datetime.fromisoformat(event_start), datetime.fromisoformat(event_end)
-        title, event_location = event.get("summary", "Another event"), event.get("location", "")
+        event_start, event_end = _aware(item["start"], timezone).astimezone(zone), _aware(item["end"], timezone).astimezone(zone)
+        title, event_location = item["title"], item.get("location", "")
         # One event copied onto two calendars is still one clash.
         key = (title, event_start, event_end)
         if key in seen:
@@ -71,6 +54,24 @@ def calendar_conflicts(start_text, end_text, timezone, location="", exclude_even
             if 0 <= gap < 15 and location and event_location and location.lower() != event_location.lower():
                 transitions.append(f"Only {int(gap)} minutes between this and {title} at {event_location}.")
     return overlaps, transitions
+
+
+def todo_clashes(start_text, end_text, timezone, items):
+    """To-dos set for a time inside the proposed event ("call Grandma at 7").
+
+    One due at 11:59 PM just means "that day", and one with time already
+    blocked is on the calendar, so neither counts.
+    """
+    zone = ZoneInfo(timezone)
+    start, end = _aware(start_text, timezone), _aware(end_text, timezone)
+    found = []
+    for item in items:
+        if item.get("kind") != "task" or item.get("status") != "open" or item.get("blocked") or not item.get("due"):
+            continue
+        due = _aware(item["due"], timezone).astimezone(zone)
+        if start <= due < end and (due.hour, due.minute) != (23, 59):
+            found.append(f'Your to-do "{item["title"]}" is set for {due.strftime("%-I:%M %p")}.')
+    return found
 
 
 def preference_warnings(start_text, end_text):
@@ -87,37 +88,16 @@ def preference_warnings(start_text, end_text):
     return warnings
 
 
-def suggest_open_times(start_text, end_text, timezone):
+def suggest_open_times(start_text, end_text, timezone, items):
     """Offer nearby same-day alternatives with the same duration."""
-    start, end = _aware(start_text, timezone), _aware(end_text, timezone)
+    start, end = _aware(start_text, timezone).astimezone(ZoneInfo(timezone)), _aware(end_text, timezone)
     duration = end - start
-    offsets = (0.5, 1, 1.5, 2, -0.5, -1)
-    # One fetch spanning every candidate. Querying per candidate would hit each
-    # of the user's calendars six times over.
-    events = calendar_events(start + timedelta(hours=min(offsets)) - timedelta(minutes=15),
-                             start + timedelta(hours=max(offsets)) + duration + timedelta(minutes=15))
     suggestions = []
-    for offset in offsets:
+    for offset in (0.5, 1, 1.5, 2, -0.5, -1):
         candidate = start + timedelta(hours=offset)
         candidate_end = candidate + duration
         if candidate.hour < 7 or candidate_end.hour > 22:
             continue
-        if not calendar_conflicts(candidate.isoformat(), candidate_end.isoformat(), timezone, events=events)[0]:
+        if not calendar_conflicts(candidate.isoformat(), candidate_end.isoformat(), timezone, items)[0]:
             suggestions.append(candidate.strftime("%A at %-I:%M %p"))
     return suggestions[:2]
-
-
-def safe_create_calendar_event(summary: str, start_time: str, end_time: str, time_zone: str, description: str = None, location: str = None, confirmed: bool = False):
-    """Create an event only when it passes conflict and preference checks."""
-    overlaps, transitions = calendar_conflicts(start_time, end_time, time_zone, location or "")
-    warnings = preference_warnings(start_time, end_time)
-    if overlaps and not confirmed:
-        alternatives = suggest_open_times(start_time, end_time, time_zone)
-        return json.dumps({"needs_confirmation": True, "reason": f"Overlaps with {', '.join(overlaps)}.", "alternatives": alternatives, "message": "Explain the overlap, offer the alternatives, and ask: 'Would you like me to add it anyway?' Do not create the event yet."})
-    if (transitions or warnings) and not confirmed:
-        return json.dumps({"needs_confirmation": True, "reason": " ".join(transitions + warnings), "message": "Explain this warning, offer any sensible alternative, and ask: 'Would you like me to keep this time anyway?' Do not create the event yet."})
-    return create_new_calendar_event(summary, start_time, end_time, time_zone, description, location)
-
-
-# Expose the guarded create function, rather than the raw create function, to Cal.
-calendar_tools = [safe_create_calendar_event, delete_calendar_event, get_calendar_event, update_calendar_event, is_calendar_slot_free, get_calendar_free_slot]

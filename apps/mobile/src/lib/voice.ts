@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { api, ApiError } from './api';
+import { appendFile } from './attach';
 import { haptic } from './haptics';
 
 type Recognition = {
@@ -112,13 +113,13 @@ export function useHoldToTalk(onText: (text: string) => void) {
     setState('thinking');
     try {
       const form = new FormData();
-      form.append('file', { uri, name: 'voice.m4a', type: 'audio/m4a' } as unknown as Blob);
+      await appendFile(form, 'file', { uri, name: 'voice.m4a', mime: 'audio/m4a' });
       const { text } = await api<{ text: string }>('/api/voice', { method: 'POST', body: form });
       if (text.trim()) onText(text.trim());
       else setError('I didn\u2019t catch any words. Try again.');
     } catch (caught) {
       setError(caught instanceof ApiError && (caught.status === 404 || caught.status === 405)
-        ? 'Talking to Dado on the phone is almost ready. Type for now.'
+        ? 'Cal\u2019s server needs a restart to hear you. Type for now.'
         : caught instanceof ApiError ? caught.message : 'I couldn\u2019t hear that. Try again.');
     } finally {
       setState('idle');

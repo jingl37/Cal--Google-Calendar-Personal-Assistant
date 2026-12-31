@@ -9,7 +9,7 @@ import { Dado } from '@/components/dado/dado';
 import { AppleMark, GoogleMark, Icon } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { connectDeviceCalendars, deviceCalendarsSupported, useDeviceCalendars } from '@/lib/device-calendar';
+import { connectDeviceCalendars, deviceCalendarsSupported, sendDeviceEvents, useDeviceCalendars } from '@/lib/device-calendar';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
 import { askForNotifications } from '@/lib/notify';
@@ -177,7 +177,7 @@ export default function WelcomeScreen() {
                       if (phone.enabled) return;
                       const ok = await connectDeviceCalendars();
                       await phone.refresh();
-                      if (ok) { brain.play(['happy', 1800]); haptic.success(); } else setProblem('No problem. You can allow it later in Settings.');
+                      if (ok) { brain.play(['happy', 1800]); haptic.success(); sendDeviceEvents().catch(() => {}); } else setProblem('No problem. You can allow it later in Settings.');
                     }} />
                 )}
                 <Source icon={<Icon name="camera" />} title="Class schedule or syllabus" detail="Snap it after setup and I'll add every class"

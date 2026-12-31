@@ -130,13 +130,18 @@ def function_tool(fn) -> dict:
     }}
 
 
-def run_agent(system: str, user_message: str, tools: list) -> str:
-    """Let the model call tools until it has an answer for the user."""
+def run_agent(system: str, user_message: str, tools: list, images: list[str] | None = None) -> str:
+    """Let the model call tools until it has an answer for the user.
+
+    `images` are data URLs shown along with the message. Only the main model
+    reads images, so such a turn has no fallback model.
+    """
     by_name = {fn.__name__: fn for fn in tools}
     schemas = [function_tool(fn) for fn in tools]
-    messages: list[dict] = [{"role": "system", "content": system}, {"role": "user", "content": user_message}]
+    content = [*({"type": "image_url", "image_url": {"url": url}} for url in images), {"type": "text", "text": user_message}] if images else user_message
+    messages: list[dict] = [{"role": "system", "content": system}, {"role": "user", "content": content}]
     for _ in range(MAX_TOOL_ROUNDS):
-        message = complete(messages, tools=schemas)
+        message = complete(messages, tools=schemas, models=[MODEL] if images else None)
         calls = message.tool_calls or []
         if not calls:
             return (message.content or "").strip()

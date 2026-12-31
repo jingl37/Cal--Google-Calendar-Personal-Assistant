@@ -8,6 +8,7 @@ import { api } from './api';
 import { useLayout } from './layout';
 import { haptic } from './haptics';
 import { palette, shadow, type } from './theme';
+import { announceChange } from './use-api';
 
 /** actionIds undo on the server; local undoes a change that never left the phone. */
 type Toast = { message: string; actionIds?: string[]; onUndone?: () => void; local?: () => void };
@@ -64,6 +65,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       }
       brain.play(['nope', 0]);
       current.onUndone?.();
+      announceChange();
       setCurrent({ message: 'Undone' });
       setStatus('idle');
     } catch {

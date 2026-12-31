@@ -22,7 +22,8 @@ import calendar_assist  # noqa: E402
 import chatbot  # noqa: E402
 import store  # noqa: E402
 import supabase_store  # noqa: E402
-from routes import accounts as accounts_routes, brief as brief_routes  # noqa: E402
+import sync  # noqa: E402
+from routes import accounts as accounts_routes, brief as brief_routes, device_calendar, google_push  # noqa: E402
 from supabase_store import AuthUser  # noqa: E402
 from tests.fakes import FakeGoogle, FakeSupabase  # noqa: E402
 
@@ -32,7 +33,11 @@ USER = AuthUser(id="user-1", email="j@example.edu", token="jwt")
 @pytest.fixture
 def db(monkeypatch):
     fake = FakeSupabase()
-    for module in (supabase_store, accounts, store, accounts_routes, brief_routes):
+    # Sync remembers things between requests; each test starts fresh and never waits.
+    for memory in (sync._locks, sync._synced_at, sync._own):
+        memory.clear()
+    monkeypatch.setattr(sync, "SYNC_EVERY", 0)
+    for module in (supabase_store, accounts, store, sync, accounts_routes, brief_routes, device_calendar, google_push):
         if hasattr(module, "rest"):
             monkeypatch.setattr(module, "rest", fake.rest)
         if hasattr(module, "admin_rest"):

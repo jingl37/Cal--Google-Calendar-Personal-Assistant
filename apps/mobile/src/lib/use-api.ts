@@ -3,6 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from './api';
 
+const listeners = new Set<() => void>();
+
+/** Something changed on the server (an Undo, say): the screen in front loads again. */
+export function announceChange() {
+  listeners.forEach((listener) => listener());
+}
+
 /** Load a backend path, and load it again whenever the screen comes into focus. */
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
@@ -34,6 +41,8 @@ export function useApi<T>(path: string | null) {
   useFocusEffect(
     useCallback(() => {
       reload();
+      listeners.add(reload);
+      return () => { listeners.delete(reload); };
     }, [reload]),
   );
 

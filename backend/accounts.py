@@ -166,7 +166,7 @@ async def save_google_account(
             await rest(user, "PATCH", "calendar_accounts", params={"id": f"eq.{account['id']}"},
                        payload={"status": "active"})
     else:
-        count = len(await list_accounts(user))
+        count = len([a for a in await list_accounts(user) if a["provider"] == "google"])
         rows = await rest(user, "POST", "calendar_accounts", prefer="return=representation", payload={
             "user_id": user.id,
             "provider": "google",
@@ -228,8 +228,8 @@ async def ensure_cal_calendar(user: AuthUser) -> dict:
     })
     if rows:
         return rows[0]
-    # Never the default: new events go to a Google or Apple calendar, and
-    # Cal's calendar only holds what the user keeps in Cal alone.
+    # Not the default unless the user picks "Only in Cal": new events
+    # normally go to a Google calendar too.
     rows = await rest(user, "POST", "calendars", prefer="return=representation", payload={
         "user_id": user.id, "account_id": None, "external_id": CAL_CALENDAR_ID,
         "name": "Cal", "color": "#7C6CF2", "access_role": "owner", "is_default": False,
@@ -298,8 +298,10 @@ async def bound_google_accounts(user: AuthUser) -> tuple[list[BoundAccount], Wri
         ))
 
     target = None
-    default = next((c for c in calendars if c.get("is_default") and c.get("account_id")), None)
-    if default and any(b.id == default["account_id"] for b in bound):
+    default = next((c for c in calendars if c.get("is_default")), None)
+    if default and default.get("account_id") is None:
+        target = None  # "Only in Cal": new events never leave Cal.
+    elif default and any(b.id == default["account_id"] for b in bound):
         target = WriteTarget(default["account_id"], default["external_id"])
     elif bound:
         target = WriteTarget(bound[0].id, "primary")

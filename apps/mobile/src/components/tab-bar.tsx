@@ -79,7 +79,8 @@ function PillBar({ state, navigateToTab }: BottomTabBarProps) {
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {current !== 'index' && (
+      {/* Not on Me: Dado would sit on top of the switches there. */}
+      {current !== 'index' && current !== 'me' && (
         <Tap onPress={() => talk()} label="Talk to Dado" hint="Opens the chat"
           style={[styles.corner, { bottom: insets.bottom + 100 }]}>
           <Dado size={64} mood="screen" reacting={reacting} />

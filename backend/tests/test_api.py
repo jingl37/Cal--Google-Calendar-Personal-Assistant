@@ -4,17 +4,17 @@ TZ = "America/Toronto"
 
 
 def test_two_google_accounts_show_in_one_agenda(client, connect):
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
-    club = connect("j@club.org", {"j@club.org": {"accessRole": "owner", "primary": True},
-                                  "events@club.org": {"accessRole": "reader"}})
-    personal.add("j@gmail.com", "Dentist", "2026-12-18T09:00:00-05:00", "2026-12-18T10:00:00-05:00")
-    club.add("events@club.org", "Club meeting", "2026-12-18T18:00:00-05:00", "2026-12-18T19:00:00-05:00")
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
+    club = connect("sam@club.example", {"sam@club.example": {"accessRole": "owner", "primary": True},
+                                  "events@club.example": {"accessRole": "reader"}})
+    personal.add("sam@example.com", "Dentist", "2026-12-18T09:00:00-05:00", "2026-12-18T10:00:00-05:00")
+    club.add("events@club.example", "Club meeting", "2026-12-18T18:00:00-05:00", "2026-12-18T19:00:00-05:00")
 
     data = client.get("/api/accounts").json()
     assert [a["label"] for a in data["accounts"]] == ["Personal", "Club"]
     # Only the first account's primary calendar becomes the default.
     defaults = [c for a in data["accounts"] for c in a["calendars"] if c["is_default"]]
-    assert [c["external_id"] for c in defaults] == ["j@gmail.com"]
+    assert [c["external_id"] for c in defaults] == ["sam@example.com"]
 
     agenda = client.get("/api/agenda", params={"date": "2026-12-18", "timezone": TZ}).json()
     titles = {i["title"]: i["source"] for i in agenda["items"]}
@@ -24,11 +24,11 @@ def test_two_google_accounts_show_in_one_agenda(client, connect):
 
 
 def test_hidden_calendar_drops_out_and_read_only_cannot_be_default(client, connect):
-    club = connect("j@club.org", {"j@club.org": {"accessRole": "owner", "primary": True},
-                                  "events@club.org": {"accessRole": "reader"}})
-    club.add("events@club.org", "Club meeting", "2026-12-18T18:00:00-05:00", "2026-12-18T19:00:00-05:00")
+    club = connect("sam@club.example", {"sam@club.example": {"accessRole": "owner", "primary": True},
+                                  "events@club.example": {"accessRole": "reader"}})
+    club.add("events@club.example", "Club meeting", "2026-12-18T18:00:00-05:00", "2026-12-18T19:00:00-05:00")
     calendars = client.get("/api/accounts").json()["accounts"][0]["calendars"]
-    reader = next(c for c in calendars if c["external_id"] == "events@club.org")
+    reader = next(c for c in calendars if c["external_id"] == "events@club.example")
 
     assert client.patch(f"/api/calendars/{reader['id']}", json={"is_default": True}).status_code == 400
     client.patch(f"/api/calendars/{reader['id']}", json={"visible": False})
@@ -37,26 +37,26 @@ def test_hidden_calendar_drops_out_and_read_only_cannot_be_default(client, conne
 
 
 def test_new_event_goes_to_cal_and_default_calendar_and_undo_removes_both(client, connect, db):
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     response = client.post("/api/events", json={
         "title": "Study group", "start": "2026-12-18T15:00:00-05:00", "end": "2026-12-18T16:00:00-05:00",
         "timezone": TZ})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert len(personal.store["j@gmail.com"]) == 1
-    assert db.rows("events")[0]["external_id"] == next(iter(personal.store["j@gmail.com"]))
+    assert len(personal.store["sam@example.com"]) == 1
+    assert db.rows("events")[0]["external_id"] == next(iter(personal.store["sam@example.com"]))
 
     agenda = client.get("/api/agenda", params={"date": "2026-12-18", "timezone": TZ}).json()
     assert [i["title"] for i in agenda["items"]] == ["Study group"]  # shown once, not twice
 
     assert client.post(f"/api/actions/{body['action_id']}/undo").json()["undone"] is True
-    assert personal.store["j@gmail.com"] == {}
+    assert personal.store["sam@example.com"] == {}
     assert db.rows("events") == []
 
 
 def test_overlap_needs_confirmation(client, connect):
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
-    personal.add("j@gmail.com", "Lecture", "2026-12-18T15:00:00-05:00", "2026-12-18T16:00:00-05:00")
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
+    personal.add("sam@example.com", "Lecture", "2026-12-18T15:00:00-05:00", "2026-12-18T16:00:00-05:00")
     event = {"title": "Coffee", "start": "2026-12-18T15:30:00-05:00", "end": "2026-12-18T16:00:00-05:00", "timezone": TZ}
     clash = client.post("/api/events", json=event)
     assert clash.status_code == 409
@@ -65,15 +65,15 @@ def test_overlap_needs_confirmation(client, connect):
 
 
 def test_editing_a_google_event_can_be_undone(client, connect):
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
-    event_id = personal.add("j@gmail.com", "Gym", "2026-12-18T07:00:00-05:00", "2026-12-18T08:00:00-05:00")
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
+    event_id = personal.add("sam@example.com", "Gym", "2026-12-18T07:00:00-05:00", "2026-12-18T08:00:00-05:00")
     account_id = client.get("/api/accounts").json()["accounts"][0]["id"]
-    moved = client.put(f"/api/events/{event_id}", params={"calendar_id": "j@gmail.com", "account_id": account_id, "timezone": TZ},
+    moved = client.put(f"/api/events/{event_id}", params={"calendar_id": "sam@example.com", "account_id": account_id, "timezone": TZ},
                        json={"title": "Gym", "start": "2026-12-18T17:00:00-05:00", "end": "2026-12-18T18:00:00-05:00"})
     assert moved.status_code == 200, moved.text
-    assert personal.store["j@gmail.com"][event_id]["start"]["dateTime"].startswith("2026-12-18T17")
+    assert personal.store["sam@example.com"][event_id]["start"]["dateTime"].startswith("2026-12-18T17")
     client.post(f"/api/actions/{moved.json()['action_id']}/undo")
-    assert personal.store["j@gmail.com"][event_id]["start"]["dateTime"].startswith("2026-12-18T07")
+    assert personal.store["sam@example.com"][event_id]["start"]["dateTime"].startswith("2026-12-18T07")
 
 
 def test_cal_only_event_without_google(client, db):
@@ -116,8 +116,8 @@ def test_deadline_risk_asks_before_blocking(client, connect, db, monkeypatch):
             return datetime(2026, 12, 18, 9, 0, tzinfo=ZoneInfo(TZ))
 
     monkeypatch.setattr(brief, "datetime", FrozenNow)
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
-    personal.add("j@gmail.com", "Class", "2026-12-18T09:00:00-05:00", "2026-12-18T11:00:00-05:00")
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
+    personal.add("sam@example.com", "Class", "2026-12-18T09:00:00-05:00", "2026-12-18T11:00:00-05:00")
     task = client.post("/api/tasks", json={"title": "Essay", "due_at": "2026-12-19T17:00:00-05:00",
                                            "estimate_minutes": 60}).json()["task"]
 
@@ -125,12 +125,12 @@ def test_deadline_risk_asks_before_blocking(client, connect, db, monkeypatch):
     assert [a["kind"] for a in first["new_alerts"]] == ["deadline_risk"]
     assert first["new_alerts"][0]["policy"] == "instant"
     assert client.get("/api/brief", params={"timezone": TZ}).json()["new_alerts"] == []  # raised once
-    assert len(personal.store["j@gmail.com"]) == 1  # nothing blocked without approval
+    assert len(personal.store["sam@example.com"]) == 1  # nothing blocked without approval
 
     item = client.get("/api/inbox").json()["items"][0]
     accepted = client.post(f"/api/inbox/{item['id']}/accept")
     assert accepted.status_code == 200, accepted.text
-    blocks = [e for e in personal.store["j@gmail.com"].values() if e["summary"] == "Work on: Essay"]
+    blocks = [e for e in personal.store["sam@example.com"].values() if e["summary"] == "Work on: Essay"]
     assert blocks[0]["start"]["dateTime"] == "2026-12-18T11:00:00-05:00"
     assert client.get("/api/tasks").json()["tasks"][0]["blocked"] is True
     assert client.get("/api/inbox").json()["items"] == []
@@ -138,7 +138,7 @@ def test_deadline_risk_asks_before_blocking(client, connect, db, monkeypatch):
 
 
 def test_removing_an_account(client, connect):
-    connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     account_id = client.get("/api/accounts").json()["accounts"][0]["id"]
     assert client.get("/api/auth/google/status").json()["connected"] is True
     data = client.delete(f"/api/accounts/{account_id}").json()
@@ -149,17 +149,17 @@ def test_removing_an_account(client, connect):
 def test_account_copied_from_old_table_gets_its_calendars(client, google, db):
     from tests.fakes import FakeGoogle
     import accounts
-    google["j@gmail.com"] = FakeGoogle("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    google["sam@example.com"] = FakeGoogle("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     db.rows("calendar_accounts").append({"id": "acct-old", "user_id": "user-1", "provider": "google",
-                                         "account_email": "j@gmail.com", "label": "Personal", "status": "active",
+                                         "account_email": "sam@example.com", "label": "Personal", "status": "active",
                                          "color": "#7C6CF2", "created_at": "2026-08-20T00:00:00+00:00"})
     db.rows("calendar_account_secrets").append({"account_id": "acct-old", "user_id": "user-1",
-                                                "encrypted_access_token": accounts._encrypt("tok-j@gmail.com"),
+                                                "encrypted_access_token": accounts._encrypt("tok-sam@example.com"),
                                                 "token_expiry": "2099-01-01T00:00:00+00:00"})
     agenda = client.get("/api/agenda", params={"date": "2026-12-18", "timezone": TZ})
     assert agenda.status_code == 200
     calendars = client.get("/api/accounts").json()["accounts"][0]["calendars"]
-    assert [(c["external_id"], c["is_default"]) for c in calendars] == [("j@gmail.com", True)]
+    assert [(c["external_id"], c["is_default"]) for c in calendars] == [("sam@example.com", True)]
 
 
 def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
@@ -174,8 +174,8 @@ def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
             return datetime(2026, 12, 18, 12, 0, tzinfo=ZoneInfo(TZ))
 
     monkeypatch.setattr(brief, "datetime", FrozenNow)
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
-    personal.add("j@gmail.com", "Lunch with Ana", "2026-12-18T12:10:00-05:00", "2026-12-18T13:00:00-05:00")
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
+    personal.add("sam@example.com", "Lunch with Ana", "2026-12-18T12:10:00-05:00", "2026-12-18T13:00:00-05:00")
     client.post("/api/tasks", json={"title": "Water plants", "due_at": "2026-12-18T18:00:00-05:00"})
     client.put("/api/profile", json={"dado_voice": "calm", "quiet_start": "22:00", "quiet_end": "07:30"})
 
@@ -187,18 +187,16 @@ def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
 
 
 def test_chat_returns_change_cards_and_mood(client, connect, monkeypatch):
-    import calendar_assist
     import llm
     import routes.chat as chat
 
-    connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     seen_tools = []
 
     def fake_agent(instruction, message, tools):
         seen_tools.extend(tool.__name__ for tool in tools)
-        calendar_assist.insert_event({"summary": "Coffee with Ana",
-                                      "start": {"dateTime": "2026-12-21T14:00:00-05:00"},
-                                      "end": {"dateTime": "2026-12-21T15:00:00-05:00"}})
+        create = next(tool for tool in tools if tool.__name__ == "create_event")
+        create(title="Coffee with Ana", start_time="2026-12-21T14:00:00-05:00", end_time="2026-12-21T15:00:00-05:00")
         return "Done! Coffee with Ana is on Monday at 2."
 
     monkeypatch.setattr(chat, "run_agent", fake_agent)
@@ -211,7 +209,7 @@ def test_chat_returns_change_cards_and_mood(client, connect, monkeypatch):
     assert "add_task" in seen_tools and len(seen_tools) > 1
 
 
-def test_chat_without_google_still_works_with_tasks_only(client, monkeypatch):
+def test_chat_without_google_still_works(client, monkeypatch):
     import llm
     import routes.chat as chat
 
@@ -226,5 +224,5 @@ def test_chat_without_google_still_works_with_tasks_only(client, monkeypatch):
     monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
     response = client.post("/api/chat", json={"message": "hi", "timezone": TZ})
     assert response.status_code == 200, response.text
-    assert seen["tools"] == ["add_task"] and "not connected" in seen["instruction"]
+    assert "create_event" in seen["tools"] and "not connected" in seen["instruction"]
     assert response.json()["mood"] == "clash"

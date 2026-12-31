@@ -6,6 +6,7 @@ import { Dado } from '@/components/dado/dado';
 import { Button, Card, Notice } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
+import { dayOf, formatDay, formatTime, fromIsoDate } from '@/lib/time';
 import type { InboxItem } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -14,10 +15,23 @@ import { useUndo } from '@/lib/undo';
 const ACCEPT_LABELS: Record<InboxItem['kind'], string> = {
   proposed_event: 'Add to calendar',
   proposed_task: 'Add to-do',
-  outside_change: 'Keep the change',
+  outside_change: 'Keep it',
   deadline_risk: 'Block the time',
   conflict: 'Got it',
 };
+
+type OutsideChange = { applied?: boolean; from?: string; to?: string | null };
+
+function moment(iso: string): string {
+  const day = formatDay(fromIsoDate(dayOf(iso)));
+  return iso.length === 10 ? day : `${day}, ${formatTime(iso)}`;
+}
+
+/** "Was … Now …" for an event that moved outside Cal. */
+function movedText(item: InboxItem): string | null {
+  const { from, to } = item.payload as OutsideChange;
+  return item.kind === 'outside_change' && from && to && from !== to ? `Was ${moment(from)}.\nNow ${moment(to)}.` : null;
+}
 
 /** A sheet of things Dado caught or noticed, waiting for your call. */
 export default function InboxSheet() {
@@ -53,19 +67,25 @@ export default function InboxSheet() {
           <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>Plans I find, deadlines at risk and double bookings show up here.</Text>
         </View>
       )}
-      {items.map((item) => (
+      {items.map((item) => {
+        const moved = movedText(item);
+        // Cal can't undo a change on a calendar it only reads, so there is nothing to decide.
+        const told = item.kind === 'conflict' || (item.kind === 'outside_change' && !!(item.payload as OutsideChange).applied);
+        return (
         <Card key={item.id} style={{ gap: 6 }}>
           <Text style={[type.heading, { color: palette.text }]}>{item.title}</Text>
           {item.body ? <Text style={[type.body, { color: palette.textMuted }]}>{item.body}</Text> : null}
+          {moved ? <Text style={[type.body, { color: palette.text }]}>{moved}</Text> : null}
           <View style={styles.actions}>
-            <Button label={ACCEPT_LABELS[item.kind]} height={50} style={{ flex: 1 }} onPress={() => decide(item, 'accept')} busy={working === item.id} />
-            {item.kind !== 'conflict' && (
-              <Button label="Not now" kind="soft" height={50} style={{ flex: 1 }} onPress={() => decide(item, 'dismiss')} disabled={working === item.id} />
+            <Button label={told ? 'Got it' : ACCEPT_LABELS[item.kind]} height={50} style={{ flex: 1 }} onPress={() => decide(item, 'accept')} busy={working === item.id} />
+            {!told && (
+              <Button label={item.kind === 'outside_change' ? 'Put it back' : 'Not now'} kind="soft" height={50} style={{ flex: 1 }} onPress={() => decide(item, 'dismiss')} disabled={working === item.id} />
             )}
           </View>
           {problem?.id === item.id ? <Notice tone="danger" text={problem.text} /> : null}
         </Card>
-      ))}
+        );
+      })}
     </ScrollView>
   );
 }

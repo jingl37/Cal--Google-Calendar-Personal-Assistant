@@ -1,7 +1,7 @@
 export type Source =
   | { type: 'google'; accountId: string; accountLabel: string; calendarId: string; calendarName: string; writable: boolean }
   | { type: 'cal'; calendarId: string; writable: true }
-  | { type: 'device'; calendarId: string; calendarName: string; writable: false };
+  | { type: 'device'; calendarId: string; calendarName: string; writable: false; accountId?: string };
 
 export type EventItem = {
   id: string;
@@ -12,6 +12,7 @@ export type EventItem = {
   start: string;
   end: string;
   allDay: boolean;
+  repeats?: boolean;
   timezone: string;
   color: string;
   origin: string;

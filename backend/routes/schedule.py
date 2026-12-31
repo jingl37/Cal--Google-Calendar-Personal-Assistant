@@ -8,10 +8,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
-import store
-from calendar_assist import ACTION_SINK, create_new_calendar_event
-from deps import calendar_user
+from calendar_assist import CURRENT_ACCOUNTS, DEFAULT_TARGET
+from deps import any_calendar_user
 from routes.conversations import get_or_create_conversation
+from routes.events import NewEventInput, create_event_everywhere
 from schedule_import import (
     MAX_SAVED_PREVIEW_SIZE,
     MAX_SCHEDULE_SIZE,
@@ -93,7 +93,7 @@ async def upload_schedule(
     if any(not item.get("start_date") or not item.get("end_date") for item in schedule["classes"]):
         questions.append("What are the first and last dates of the term?")
     questions.append("When you are happy with these details, reply ‘add all classes’ and I’ll create the recurring events.")
-    reply = f"I found these classes:\n{schedule_summary(schedule)}\n\nBefore I add anything to Google Calendar, { ' '.join(questions) }"
+    reply = f"I found these classes:\n{schedule_summary(schedule)}\n\nBefore I add anything to your calendar, { ' '.join(questions) }"
     conversation["messages"].append({"role": "bot", "text": reply, "created_at": now})
     await db_save_conversation(user, conversation)
     return {"response": reply, "conversation_id": conversation["id"], "title": conversation["title"], "classes": schedule["classes"]}
@@ -125,8 +125,8 @@ async def cancel_schedule_import(conversation_id: str, user: AuthUser = Depends(
 
 
 @router.post("/api/schedule/{conversation_id}/import")
-async def import_schedule(conversation_id: str, timezone: str = "America/Toronto", user: AuthUser = Depends(calendar_user)):
-    """Create weekly Google Calendar series only after the reviewed import is confirmed."""
+async def import_schedule(conversation_id: str, timezone: str = "America/Toronto", user: AuthUser = Depends(any_calendar_user)):
+    """Create the weekly series only after the reviewed import is confirmed."""
     conversation = await db_get_conversation(user, conversation_id)
     schedule = conversation.get("pending_schedule") if conversation else None
     if not schedule:
@@ -134,35 +134,28 @@ async def import_schedule(conversation_id: str, timezone: str = "America/Toronto
     classes = schedule["classes"]
     validate_schedule(classes)
 
-    def create_series():
-        """Blocking Google Calendar writes, reporting how far they got."""
-        created = 0
-        for item in classes:
-            term_end = datetime.fromisoformat(item["end_date"]).strftime("%Y%m%dT235959Z")
-            for weekday in item["days"]:
-                start, end = first_class_occurrence(item, weekday, timezone)
-                _, rrule_day = WEEKDAYS[weekday.lower()]
-                result = create_new_calendar_event(
-                    summary=item["name"], start_time=start.isoformat(), end_time=end.isoformat(),
-                    time_zone=timezone, location=item.get("location") or None,
-                    description="Imported class schedule by Cal.",
+    action_ids = []
+    for item in classes:
+        term_end = datetime.fromisoformat(item["end_date"]).strftime("%Y%m%dT235959Z")
+        for weekday in item["days"]:
+            start, end = first_class_occurrence(item, weekday, timezone)
+            _, rrule_day = WEEKDAYS[weekday.lower()]
+            try:
+                result = await create_event_everywhere(user, NewEventInput(
+                    title=item["name"], start=start.isoformat(), end=end.isoformat(), timezone=timezone,
+                    location=item.get("location") or "", description="Imported class schedule by Cal.",
                     recurrence=[f"RRULE:FREQ=WEEKLY;BYDAY={rrule_day};UNTIL={term_end}"],
-                )
-                if isinstance(result, str) and result.startswith('{"error"'):
-                    raise RuntimeError(f"stopped after {created} recurring series: {result}")
-                created += 1
-        return created
-
-    try:
-        created = await run_in_threadpool(create_series)
-    except Exception as exc:
-        # Keep Undo for the series that did get added before the failure.
-        await store.flush_recorded_actions(user, ACTION_SINK.get(), "user")
-        raise HTTPException(status_code=502, detail=f"Calendar import {exc}") from exc
-    action_ids = [entry["id"] for entry in await store.flush_recorded_actions(user, ACTION_SINK.get(), "user")]
+                ), origin="schedule")
+            except HTTPException as exc:
+                # What was added so far keeps its Undo in the activity list.
+                raise HTTPException(status_code=502, detail=(
+                    f"The import stopped after {len(action_ids)} classes. {exc.detail}")) from exc
+            action_ids.append(result["action_id"])
+    created = len(action_ids)
+    where = "Google Calendar" if CURRENT_ACCOUNTS.get() and DEFAULT_TARGET.get() else "Cal"
     conversation.pop("pending_schedule", None)
     now = datetime.now().isoformat()
-    reply = f"Added {created} weekly class {'series' if created == 1 else 'series in total'} to Google Calendar."
+    reply = f"Added {created} weekly class {'series' if created == 1 else 'series in total'} to {where}."
     conversation["messages"].append({"role": "bot", "text": reply, "created_at": now})
     await db_save_conversation(user, conversation)
     return {"message": reply, "created": created, "action_ids": action_ids}

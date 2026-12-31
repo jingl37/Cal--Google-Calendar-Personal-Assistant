@@ -47,6 +47,10 @@ can't register, so this part needs a development build:
    `GOOGLE_IOS_CLIENT_ID` in the root `.env` (and on Render).
 3. `npx expo run:ios` (needs Xcode), or `npx eas-cli@latest build --profile development --platform ios`.
 
+On the website, Connect Google uses the web OAuth client instead. Add the
+site's address plus `/google-callback` to that client's authorized redirect
+URIs, such as `http://localhost:8081/google-callback` in development.
+
 While the OAuth consent screen is in Testing, add each Google account you
 connect as a test user.
 

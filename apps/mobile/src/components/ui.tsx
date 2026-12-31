@@ -75,7 +75,9 @@ export function Tap({ onPress, onLongPress, children, style, label, role = 'butt
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled, selected, checked: role === 'checkbox' || role === 'switch' ? selected : undefined }}
+      aria-disabled={disabled}
+      aria-selected={role === 'checkbox' || role === 'switch' ? undefined : selected}
+      aria-checked={role === 'checkbox' || role === 'switch' ? !!selected : undefined}
       disabled={disabled}
       onPressIn={() => to(0.96)}
       onPressOut={() => to(1)}

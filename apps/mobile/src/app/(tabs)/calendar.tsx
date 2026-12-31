@@ -4,11 +4,12 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { brain, useScreenMood } from '@/components/dado/brain';
 import { Icon } from '@/components/icons';
-import { Card, Confirm, Notice, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
+import { Card, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
 import { api, ApiError, query } from '@/lib/api';
 import { deviceEvents } from '@/lib/device-calendar';
-import { addDays, deviceTimeZone, formatDay, formatRange, formatTime, isoDate, startOfWeek } from '@/lib/time';
+import { useLayout } from '@/lib/layout';
+import { addDays, dayOf, deviceTimeZone, formatDay, formatRange, formatTime, fromIsoDate, isoDate, startOfWeek } from '@/lib/time';
 import type { Agenda, EventItem } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -18,8 +19,13 @@ import { useUndo } from '@/lib/undo';
 const HOUR = 60;
 const TONES = [[palette.lime, palette.text], [palette.limeSoft, palette.text], [palette.text, palette.white]] as const;
 
-function dayOf(event: EventItem): string {
-  return event.start.length === 10 ? event.start : isoDate(new Date(event.start));
+/** Every local day an event touches; an all-day end date is the day after. */
+function daysOf(event: EventItem): string[] {
+  const first = fromIsoDate(dayOf(event.start));
+  const end = event.allDay ? addDays(fromIsoDate(event.end.slice(0, 10)), -1) : fromIsoDate(isoDate(new Date(new Date(event.end).getTime() - 1)));
+  const days = [isoDate(first)];
+  for (let day = addDays(first, 1); isoDate(day) <= isoDate(end) && days.length < 60; day = addDays(day, 1)) days.push(isoDate(day));
+  return days;
 }
 
 function hours(iso: string): number {
@@ -28,7 +34,7 @@ function hours(iso: string): number {
 }
 
 /** Side-by-side columns for events that overlap, like any calendar app. */
-function layout(events: EventItem[]) {
+function layout(events: EventItem[], day: string) {
   const placed: { event: EventItem; col: number; cols: number; start: number; end: number }[] = [];
   let cluster: typeof placed = [];
   let clusterEnd = -1;
@@ -37,9 +43,10 @@ function layout(events: EventItem[]) {
     cluster.forEach((p) => { p.cols = cols; });
     cluster = [];
   };
-  for (const event of [...events].sort((a, b) => a.start.localeCompare(b.start))) {
-    const start = hours(event.start);
-    const end = Math.max(start + 0.5, hours(event.end) || 24);
+  for (const event of [...events].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+    // An event that runs past midnight is cut at the edges of this day.
+    const start = dayOf(event.start) < day ? 0 : hours(event.start);
+    const end = Math.max(start + 0.5, dayOf(event.end) > day ? 24 : hours(event.end));
     if (start >= clusterEnd) flush();
     const used = new Set(cluster.filter((p) => p.end > start).map((p) => p.col));
     let col = 0;
@@ -56,10 +63,13 @@ function layout(events: EventItem[]) {
 export default function CalendarScreen() {
   const { toast } = useUndo();
   const timezone = deviceTimeZone();
+  // A long month name doesn't fit next to the buttons on a phone.
+  const { medium } = useLayout();
   const [view, setView] = useState<'week' | 'month'>('week');
   const [selected, setSelected] = useState(() => new Date());
   const [open, setOpen] = useState<EventItem | null>(null);
   const [confirming, setConfirming] = useState<EventItem | null>(null);
+  const [whole, setWhole] = useState(false);
 
   const monthStart = new Date(selected.getFullYear(), selected.getMonth(), 1);
   const monthDays = new Date(selected.getFullYear(), selected.getMonth() + 1, 0).getDate();
@@ -68,9 +78,9 @@ export default function CalendarScreen() {
 
   const rangeDays = view === 'week' ? 7 : monthDays;
   const rangeKey = `${isoDate(from)}:${rangeDays}`;
-  const [phone, setPhone] = useState<{ key: string; events: EventItem[] }>({ key: '', events: [] });
+  const [phone, setPhone] = useState<{ key: string; events: EventItem[] | null }>({ key: '', events: null });
   useEffect(() => {
-    // Calendars on this phone (Apple Calendar) join Cal's own, view only.
+    // Calendars on this phone (Apple Calendar) are read here, fresher than the copy Cal keeps.
     let live = true;
     const [start, days] = rangeKey.split(':');
     const begin = new Date(`${start}T00:00:00`);
@@ -78,27 +88,29 @@ export default function CalendarScreen() {
     return () => { live = false; };
   }, [rangeKey, agenda.data]);
 
-  const events = [
-    ...(agenda.data?.items ?? []).filter((i): i is EventItem => i.kind === 'event'),
-    ...(phone.key === rangeKey ? phone.events : []),
-  ];
+  const local = phone.key === rangeKey ? phone.events : null;
+  const saved = (agenda.data?.items ?? []).filter((i): i is EventItem => i.kind === 'event' && !(local && i.source.type === 'device'));
+  // A Google calendar that is also on the iPhone would show everything twice.
+  const same = (e: EventItem) => `${e.title}|${Date.parse(e.start)}|${Date.parse(e.end)}`;
+  const known = new Set(saved.map(same));
+  const events = [...saved, ...(local ?? []).filter((e) => !known.has(same(e)))];
   const counts = new Map<string, number>();
-  events.forEach((e) => counts.set(dayOf(e), (counts.get(dayOf(e)) ?? 0) + 1));
-  const dayEvents = events.filter((e) => dayOf(e) === isoDate(selected));
+  events.forEach((e) => daysOf(e).forEach((d) => counts.set(d, (counts.get(d) ?? 0) + 1)));
+  const dayEvents = events.filter((e) => daysOf(e).includes(isoDate(selected)));
   const timedEvents = dayEvents.filter((e) => !e.allDay);
-  const placed = layout(timedEvents);
+  const placed = layout(timedEvents, isoDate(selected));
   const clash = placed.some((p) => p.cols > 1);
 
   const screenMood = clash ? 'clash' : agenda.data && dayEvents.length === 0 ? 'happy' : null;
   useScreenMood(screenMood);
 
-  async function remove(event: EventItem) {
+  async function remove(event: EventItem, series: boolean) {
     setConfirming(null);
     if (event.source.type === 'device') return;
     const account = event.source.type === 'cal' ? 'cal' : event.source.accountId;
     try {
       const result = await api<{ action_id: string | null }>(
-        `/api/events/${encodeURIComponent(event.id)}${query({ account_id: account, calendar_id: event.source.calendarId })}`,
+        `/api/events/${encodeURIComponent(event.id)}${query({ account_id: account, calendar_id: event.source.calendarId, series: series ? 'true' : undefined })}`,
         { method: 'DELETE' });
       brain.play(['nope', 0]);
       agenda.reload();
@@ -118,8 +130,9 @@ export default function CalendarScreen() {
 
   return (
     <Screen
-      title={selected.toLocaleDateString([], { month: 'long' })}
+      title={selected.toLocaleDateString([], { month: medium ? 'long' : 'short' })}
       right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View accessibilityRole="radiogroup" style={styles.segment}>
           {(['week', 'month'] as const).map((v) => (
             <Tap key={v} role="tab" selected={view === v} label={v === 'week' ? 'Week' : 'Month'} onPress={() => setView(v)}
@@ -127,6 +140,8 @@ export default function CalendarScreen() {
               <Text style={[type.strong, { fontSize: 15, color: view === v ? palette.white : palette.text }]}>{v === 'week' ? 'Week' : 'Month'}</Text>
             </Tap>
           ))}
+        </View>
+        <RoundButton label="Add an event" onPress={() => router.push({ pathname: '/event', params: { day: isoDate(selected) } })}><Icon name="plus" size={24} weight={2.6} /></RoundButton>
         </View>
       }
       refreshControl={<RefreshControl refreshing={agenda.loading && !!agenda.data} onRefresh={agenda.reload} tintColor={palette.text} />}>
@@ -210,22 +225,32 @@ export default function CalendarScreen() {
       <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.title}>
         {open && (
           <View style={{ gap: 4 }}>
-            <Detail icon="clock" text={`${formatDay(new Date(open.start.length === 10 ? `${open.start}T12:00:00` : open.start))}, ${formatRange(open.start, open.end, open.allDay)}`} />
+            <Detail icon="clock" text={`${formatDay(fromIsoDate(dayOf(open.start)))}, ${formatRange(open.start, open.end, open.allDay)}`} />
             {open.location ? <Detail icon="pin" text={open.location} /> : null}
             <Detail icon="calendar" text={sourceLabel(open)} />
             <View style={{ height: space.md }} />
-            <SheetRow icon={<Icon name="sparkle" />} label="Ask Dado to move it"
-              onPress={() => { const t = open.title; setOpen(null); router.push({ pathname: '/chat', params: { prompt: `Move "${t}" on ${formatDay(selected)} to another good time.` } }); }} />
             {open.source.writable && (
-              <SheetRow icon={<Icon name="trash" color={palette.danger} />} label="Delete event" tone="danger"
-                onPress={() => { const e = open; setOpen(null); setTimeout(() => setConfirming(e), 250); }} />
+              <>
+                <SheetRow icon={<Icon name="edit" />} label="Edit event" detail={open.repeats ? 'Changes only this one' : undefined}
+                  onPress={() => { const e = open; setOpen(null); router.push({ pathname: '/event', params: { event: JSON.stringify(e) } }); }} />
+                <SheetRow icon={<Icon name="sparkle" />} label="Ask Dado to move it"
+                  onPress={() => { const t = open.title; setOpen(null); router.push({ pathname: '/chat', params: { prompt: `Move "${t}" on ${formatDay(selected)} to another good time.` } }); }} />
+              </>
+            )}
+            {open.source.writable && (
+              <SheetRow icon={<Icon name="trash" color={palette.danger} />} label={open.repeats ? 'Delete only this one' : 'Delete event'} tone="danger"
+                onPress={() => { const e = open; setOpen(null); setWhole(false); setTimeout(() => setConfirming(e), 250); }} />
+            )}
+            {open.source.writable && open.repeats && (
+              <SheetRow icon={<Icon name="trash" color={palette.danger} />} label="Delete every one" detail="Past and future" tone="danger"
+                onPress={() => { const e = open; setOpen(null); setWhole(true); setTimeout(() => setConfirming(e), 250); }} />
             )}
           </View>
         )}
       </Sheet>
-      <Confirm visible={!!confirming} title={`Delete "${confirming?.title}"?`}
+      <Confirm visible={!!confirming} title={whole ? `Delete every "${confirming?.title}"?` : `Delete "${confirming?.title}"?`}
         body={confirming?.source.type === 'google' ? 'It is removed from Google Calendar too. You can undo for a few seconds.' : 'You can undo this for a few seconds after.'}
-        confirmLabel="Delete event" onConfirm={() => confirming && remove(confirming)} onCancel={() => setConfirming(null)} />
+        confirmLabel={whole ? 'Delete every one' : 'Delete event'} onConfirm={() => confirming && remove(confirming, whole)} onCancel={() => setConfirming(null)} />
     </Screen>
   );
 }
@@ -233,7 +258,7 @@ export default function CalendarScreen() {
 function sourceLabel(event: EventItem): string {
   const s = event.source;
   if (s.type === 'cal') return 'Cal';
-  if (s.type === 'device') return `${s.calendarName} on this phone (view only for now)`;
+  if (s.type === 'device') return `${s.calendarName} · Apple Calendar (view only)`;
   return [s.accountLabel, s.calendarName].filter(Boolean).join(' · ') + (s.writable ? '' : ' (view only)');
 }
 

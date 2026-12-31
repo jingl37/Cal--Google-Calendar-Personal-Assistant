@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 
 import { TabBar } from '@/components/tab-bar';
 import { api } from '@/lib/api';
+import { sendDeviceEvents } from '@/lib/device-calendar';
 import { useLayout } from '@/lib/layout';
 import { registerDevice, syncReminders, useNotificationRouting } from '@/lib/notify';
 import { palette } from '@/lib/theme';
@@ -31,6 +32,7 @@ function useAppChores() {
         const { tasks } = await api<{ tasks: TaskItem[] }>('/api/tasks');
         await syncReminders(profile, tasks);
         await registerDevice();
+        await sendDeviceEvents();
       } catch {
         // Offline or signed out: try again next time the app opens.
       }

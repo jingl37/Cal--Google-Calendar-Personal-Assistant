@@ -1,8 +1,6 @@
-import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brain } from '@/components/dado/brain';
@@ -10,6 +8,7 @@ import { Dado } from '@/components/dado/dado';
 import { Icon, type IconName } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, RoundButton, Sheet, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { appendFile, canTakePhotos, pickAttachment, type Picked, type PickFrom } from '@/lib/attach';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
 import { deviceTimeZone } from '@/lib/time';
@@ -21,7 +20,6 @@ type ClassItem = {
   location?: string | null; start_date?: string | null; end_date?: string | null;
 };
 type Upload = { response: string; conversation_id: string; classes: ClassItem[] };
-type Picked = { uri: string; name: string; mime: string; file?: File };
 
 const DAYS = [['monday', 'Mon'], ['tuesday', 'Tue'], ['wednesday', 'Wed'], ['thursday', 'Thu'], ['friday', 'Fri'], ['saturday', 'Sat'], ['sunday', 'Sun']] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,24 +52,14 @@ export default function ImportScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
 
-  async function choose(kind: 'camera' | 'photo' | 'file') {
+  async function choose(from: PickFrom) {
     setProblem(null);
-    let result: Picked | null = null;
-    if (kind === 'file') {
-      const doc = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true });
-      const asset = doc.canceled ? null : doc.assets[0];
-      if (asset) result = { uri: asset.uri, name: asset.name, mime: asset.mimeType ?? 'application/pdf', file: asset.file };
-    } else {
-      if (kind === 'camera') {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted) { setProblem('Dado needs the camera for this. You can also choose a photo instead.'); return; }
-      }
-      const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.85 };
-      const shot = kind === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-      const asset = shot.canceled ? null : shot.assets[0];
-      if (asset) result = { uri: asset.uri, name: asset.fileName ?? 'schedule.jpg', mime: asset.mimeType ?? 'image/jpeg', file: asset.file };
+    try {
+      const file = await pickAttachment(from);
+      if (file) read(file);
+    } catch (caught) {
+      setProblem(caught instanceof Error ? caught.message : 'That didn\u2019t open. Try again.');
     }
-    if (result) read(result);
   }
 
   async function read(file: Picked) {
@@ -81,8 +69,7 @@ export default function ImportScreen() {
     brain.watch('think');
     try {
       const form = new FormData();
-      if (Platform.OS === 'web' && file.file) form.append('file', file.file, file.name);
-      else form.append('file', { uri: file.uri, name: file.name, type: file.mime } as unknown as Blob);
+      await appendFile(form, 'file', file);
       form.append('timezone', deviceTimeZone());
       const upload = await api<Upload>('/api/schedule/upload', { method: 'POST', body: form });
       setDraft(upload);
@@ -133,7 +120,7 @@ export default function ImportScreen() {
       setStage('review');
       brain.play(['nope', 1400]);
       setProblem(error instanceof ApiError
-        ? error.status === 409 ? 'Connect Google Calendar on Me first. Your list stays here.' : error.message
+        ? error.message
         : 'Couldn\u2019t add them. Try again.');
     }
   }
@@ -170,9 +157,9 @@ export default function ImportScreen() {
             </View>
             {stage === 'pick' && (
               <Card style={{ gap: 4 }}>
-                {Platform.OS !== 'web' && <PickRow icon="camera" title="Take a photo" detail="Paper schedule or a screen" onPress={() => choose('camera')} />}
-                <PickRow icon="image" title="Choose a photo or screenshot" detail="From your photos" onPress={() => choose('photo')} />
-                <PickRow icon="file" title="Choose a PDF" detail="A syllabus or registration page" onPress={() => choose('file')} />
+                {canTakePhotos && <PickRow icon="camera" title="Take a photo" detail="Paper schedule or a screen" onPress={() => choose('camera')} />}
+                <PickRow icon="image" title="Choose a photo or screenshot" detail="From your photos" onPress={() => choose('photos')} />
+                <PickRow icon="file" title="Choose a PDF" detail="A syllabus or registration page" onPress={() => choose('files')} />
               </Card>
             )}
           </>

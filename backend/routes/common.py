@@ -1,5 +1,6 @@
 """Helpers shared by the route modules."""
 
+import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -39,6 +40,7 @@ def google_item(event: dict, timezone: str) -> dict:
         "timezone": start.get("timeZone") or timezone,
         "color": event.get("color") or "#7C6CF2",
         "origin": "sync",
+        "repeats": bool(event.get("recurringEventId")),
         "source": {
             "type": "google",
             "accountId": event.get("accountId"),
@@ -50,22 +52,35 @@ def google_item(event: dict, timezone: str) -> dict:
     }
 
 
-def store_item(row: dict, color: str = "#7C6CF2") -> dict:
-    """A Cal-only event in the agenda shape."""
+def store_item(row: dict, color: str = "#7C6CF2", calendar: dict | None = None, account: dict | None = None) -> dict:
+    """A stored event in the agenda shape: Cal's own, or a copy from Google or an iPhone."""
+    source = {"type": "cal", "calendarId": row["calendar_id"], "writable": True}
+    if calendar and account:
+        google = account["provider"] == "google"
+        source = {
+            "type": "google" if google else "device",
+            "accountId": account["id"], "accountLabel": account.get("label") or "",
+            "calendarId": calendar["external_id"], "calendarName": calendar.get("name") or "",
+            "writable": google and calendar.get("access_role") in ("owner", "writer"),
+        }
+        row = {**row, "id": row["external_id"]}
+    all_day = row.get("all_day", False)
     return {
         "id": row["id"],
         "kind": "event",
         "title": row["title"],
         "description": row.get("description") or "",
         "location": row.get("location") or "",
-        "start": row["starts_at"],
-        "end": row["ends_at"],
-        "allDay": row.get("all_day", False),
+        # All-day events are dates, not moments, or they would shift with the time zone.
+        "start": row["starts_at"][:10] if all_day else row["starts_at"],
+        "end": row["ends_at"][:10] if all_day else row["ends_at"],
+        "allDay": all_day,
+        "repeats": bool(row.get("series_id") or (calendar and re.search(r"_\d{8}(T\d{6}Z)?$", row["id"]))),
         "timezone": row.get("timezone") or DEFAULT_TIMEZONE,
         "color": color,
         "origin": row.get("origin", "manual"),
         "originNote": row.get("origin_note", ""),
-        "source": {"type": "cal", "calendarId": row["calendar_id"], "writable": True},
+        "source": source,
     }
 
 
