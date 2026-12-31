@@ -5,23 +5,21 @@ from types import SimpleNamespace
 
 import pytest
 
-import guardrails
 import llm
 import schedule_import
-from agent_tasks import add_task
+from agent_tools import Turn, build_tools
 
 
 def test_tool_schemas_come_from_signatures_and_docstrings():
-    schema = llm.function_tool(guardrails.update_calendar_event)["function"]
-    assert schema["name"] == "update_calendar_event"
-    params = schema["parameters"]
-    assert params["required"] == ["event_name", "changes_to_event"]
-    assert params["properties"]["changes_to_event"]["type"] == "object"
-    assert "YYYY-MM-DD" in params["properties"]["on_date"]["description"]
-    task = llm.function_tool(add_task)["function"]["parameters"]["properties"]
-    assert task["estimate_minutes"]["type"] == "integer"
-    for fn in [*guardrails.calendar_tools, add_task]:
-        json.dumps(llm.function_tool(fn))  # every tool serialises
+    tools = {fn.__name__: llm.function_tool(fn)["function"] for fn in build_tools(Turn(None, "America/Toronto"))}
+    params = tools["create_event"]["parameters"]
+    assert params["required"] == ["title", "start_time", "end_time"]
+    assert params["properties"]["confirmed"]["type"] == "boolean"
+    assert "YYYY-MM-DD" in tools["get_schedule"]["parameters"]["properties"]["start_date"]["description"]
+    assert tools["add_task"]["parameters"]["properties"]["estimate_minutes"]["type"] == "integer"
+    for schema in tools.values():
+        json.dumps(schema)  # every tool serialises
+        assert all("description" in p for p in schema["parameters"]["properties"].values()), schema["name"]
 
 
 def _message(content=None, calls=()):
@@ -108,11 +106,11 @@ def test_pdf_pages_become_images():
 
 
 def test_chat_turn_creates_event_and_task_with_undo(client, connect, fake_model, db):
-    personal = connect("j@gmail.com", {"j@gmail.com": {"accessRole": "owner", "primary": True}})
+    personal = connect("sam@example.com", {"sam@example.com": {"accessRole": "owner", "primary": True}})
     fake_model([
         _message(calls=[
-            ("safe_create_calendar_event", {"summary": "Gym", "start_time": "2026-12-19T07:00:00-05:00",
-                                            "end_time": "2026-12-19T08:00:00-05:00", "time_zone": "America/Toronto"}),
+            ("create_event", {"title": "Gym", "start_time": "2026-12-19T07:00:00-05:00",
+                              "end_time": "2026-12-19T08:00:00-05:00"}),
             ("add_task", {"title": "Pack gym bag", "due_at": "2026-12-18T22:00:00-05:00"}),
         ]),
         _message("Done: gym tomorrow at 7, and I added a reminder to pack your bag."),
@@ -122,10 +120,10 @@ def test_chat_turn_creates_event_and_task_with_undo(client, connect, fake_model,
     assert reply.status_code == 200, reply.text
     body = reply.json()
     assert body["response"].startswith("Done")
-    assert [e["summary"] for e in personal.store["j@gmail.com"].values()] == ["Gym"]
+    assert [e["summary"] for e in personal.store["sam@example.com"].values()] == ["Gym"]
     assert [t["title"] for t in db.rows("tasks")] == ["Pack gym bag"]
     assert len(body["action_ids"]) == 2
     for action_id in reversed(body["action_ids"]):
         client.post(f"/api/actions/{action_id}/undo")
-    assert personal.store["j@gmail.com"] == {}
+    assert personal.store["sam@example.com"] == {}
     assert db.rows("tasks") == []

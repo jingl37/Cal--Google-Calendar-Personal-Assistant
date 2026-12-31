@@ -35,7 +35,7 @@ export default function App() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
   const [thinking, setThinking] = useState(false);
-  const [name, setName] = useState(savedProfile.name || "Jing");
+  const [name, setName] = useState(savedProfile.name || "there");
   const [timezone, setTimezone] = useState(savedProfile.timezone || "America/Toronto");
   const [navOpen, setNavOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { brain } from '@/components/dado/brain';
@@ -9,12 +9,13 @@ import { Notice, Tap } from '@/components/ui';
 import { createAccount, signInWithApple, signInWithGoogle, signInWithPassword, type FieldError, type SignInResult } from '@/lib/auth';
 import { missingConfig } from '@/lib/config';
 import { haptic } from '@/lib/haptics';
+import { useLayout } from '@/lib/layout';
 import { palette } from '@/lib/theme';
 
 type Field = 'name' | 'email' | 'password';
-type Errors = Partial<Record<Field, string>>;
+type Wrong = Partial<Record<Field, boolean>>;
 
-const DADO = 304;
+const DADO = 236;
 const RED = '#B3261E';
 
 /**
@@ -29,9 +30,10 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
+  const [wrong, setWrong] = useState<Wrong>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
   const stage = useState(() => new Animated.Value(1))[0];
   const room = useRef(DADO);
   const field = useRef<Field | null>(null);
@@ -45,14 +47,23 @@ export default function SignInScreen() {
     return () => { clearTimeout(leaving.current); brain.watch(null); brain.rest(); };
   }, []);
 
+  // The keyboard takes half the screen, so the title gives up its extra room.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const ios = Platform.OS === 'ios';
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboard(true));
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboard(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
+
   // Dado fills the room between the title and the form (smaller on sign-up,
   // as designed), and shrinks further when the keyboard takes space.
   const fit = (to = room.current, isSignup = signup) => Animated.spring(stage, {
-    toValue: Math.max(0.3, Math.min(isSignup ? 0.76 : 1, to / DADO)), useNativeDriver: true, speed: 14, bounciness: 4,
+    toValue: Math.max(0.3, Math.min(isSignup ? 0.8 : 1, to / DADO)), useNativeDriver: true, speed: 14, bounciness: 4,
   }).start();
 
   function clear(key: Field) {
-    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    if (wrong[key]) setWrong((w) => ({ ...w, [key]: false }));
     setProblem(null);
   }
 
@@ -98,7 +109,7 @@ export default function SignInScreen() {
     brain.watch(null);
     const next = !signup;
     setSignup(next);
-    setErrors({});
+    setWrong({});
     setProblem(null);
     fit(room.current, next);
     brain.play([next ? 'ready' : 'newday', 1600]);
@@ -108,7 +119,8 @@ export default function SignInScreen() {
     if ('field' in result) {
       haptic.warn();
       brain.play(['nope', 0]);
-      setErrors({ [result.field]: result.message });
+      setWrong({ [result.field]: true });
+      setProblem(result.message);
     } else if (result.ok) {
       haptic.success();
       brain.play(['happy', 0]);
@@ -123,13 +135,12 @@ export default function SignInScreen() {
     clearTimeout(leaving.current);
     field.current = null;
     brain.watch(null);
-    const next: Errors = {
-      name: signup && !name.trim() ? 'Add your name' : undefined,
-      email: !/.@./.test(email) ? 'Add your email' : undefined,
-      password: !password ? 'Add your password' : undefined,
-    };
-    setErrors(next);
-    setProblem(null);
+    // The message sits under the button, where an open keyboard would hide it.
+    Keyboard.dismiss();
+    const next: Wrong = { name: signup && !name.trim(), email: !/.@./.test(email), password: !password };
+    setWrong(next);
+    const missing = [next.name && 'name', next.email && 'email', next.password && 'password'].filter(Boolean);
+    setProblem(missing.length ? `Add your ${missing.join(', ').replace(/, (\w+)$/, ' and $1')}` : null);
     if (next.name || next.email || next.password) {
       haptic.warn();
       brain.play(['nope', 0]);
@@ -155,17 +166,22 @@ export default function SignInScreen() {
     }
   }
 
+  const { wide } = useLayout();
+  const { height } = useWindowDimensions();
+  // Tall phones give the title more room above; a small one needs it for the form.
+  const drop = keyboard ? 6 : Math.max(6, Math.min(48, (height - 667) * 0.25));
   const perk = () => { if (!field.current) brain.play(['ready', 700]); };
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Text accessibilityRole="header" style={[styles.title, { marginTop: Math.max(insets.top, 20) + 6 }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[{ flex: 1 }, wide && { width: '100%', maxWidth: 460, alignSelf: 'center', paddingVertical: 24 }]}>
+        <Text accessibilityRole="header" style={[styles.title, { marginTop: Math.max(insets.top, 20) + drop }]}>
           {signup ? 'Nice to meet you' : 'Welcome back'}
         </Text>
 
         <View style={styles.stage} onLayout={(e) => { room.current = e.nativeEvent.layout.height; fit(); }}>
-          <Animated.View style={{ transform: [{ scale: stage }], transformOrigin: '50% 0%' }}>
+          <Animated.View style={{ transform: [{ scale: stage }] }}>
             <Dado size={DADO} />
           </Animated.View>
         </View>
@@ -177,7 +193,7 @@ export default function SignInScreen() {
 
           {signup && (
             <>
-              <Label text="Name" error={errors.name} />
+              <Label text="Name" />
               <TextInput
                 ref={nameInput}
                 accessibilityLabel="Name"
@@ -190,12 +206,12 @@ export default function SignInScreen() {
                 textContentType="name"
                 returnKeyType="next"
                 submitBehavior="submit"
-                style={styles.input}
+                style={[styles.input, wrong.name && styles.wrong]}
               />
             </>
           )}
 
-          <Label text="Email" error={errors.email} />
+          <Label text="Email" />
           <TextInput
             ref={emailInput}
             accessibilityLabel="Email"
@@ -213,10 +229,10 @@ export default function SignInScreen() {
             textContentType={signup ? 'emailAddress' : 'username'}
             returnKeyType="next"
             submitBehavior="submit"
-            style={styles.input}
+            style={[styles.input, wrong.email && styles.wrong]}
           />
 
-          <Label text="Password" error={errors.password} />
+          <Label text="Password" />
           <View>
             <TextInput
               ref={passInput}
@@ -232,7 +248,7 @@ export default function SignInScreen() {
               autoComplete={signup ? 'new-password' : 'current-password'}
               textContentType={signup ? 'newPassword' : 'password'}
               returnKeyType="go"
-              style={[styles.input, { paddingRight: 84 }]}
+              style={[styles.input, { paddingRight: 84 }, wrong.password && styles.wrong]}
             />
             <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={peek} style={styles.peek}>
               <Text style={styles.peekText}>{show ? 'Hide' : 'Show'}</Text>
@@ -243,6 +259,11 @@ export default function SignInScreen() {
             <Text style={styles.buttonText}>{signup ? 'Create account' : 'Sign in'}</Text>
           </Tap>
 
+          {/* Always there, so a message never pushes the screen around. */}
+          <View style={styles.message}>
+            {problem ? <Text role="alert" style={styles.problem}>{problem}</Text> : null}
+          </View>
+
           <View style={styles.socialRow}>
             <Tap label="Continue with Apple" onPress={() => { perk(); social(signInWithApple); }} style={styles.social}>
               <View style={{ marginTop: -3 }}><AppleMark size={24} /></View>
@@ -251,8 +272,6 @@ export default function SignInScreen() {
               <GoogleMark size={24} />
             </Tap>
           </View>
-
-          {problem ? <Text role="alert" style={styles.problem}>{problem}</Text> : null}
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>{signup ? 'Have an account? ' : 'New here? '}</Text>
@@ -266,32 +285,27 @@ export default function SignInScreen() {
   );
 }
 
-function Label({ text, error }: { text: string; error?: string }) {
-  return (
-    <View style={styles.labelRow}>
-      <Text style={styles.label}>{text}</Text>
-      {error ? <Text role="alert" style={styles.error}>{error}</Text> : null}
-    </View>
-  );
+function Label({ text }: { text: string }) {
+  return <Text style={styles.label}>{text}</Text>;
 }
 
 const styles = StyleSheet.create({
   title: { fontSize: 38, lineHeight: 42, fontWeight: '700', letterSpacing: -1.14, color: palette.text, textAlign: 'center', paddingHorizontal: 24 },
-  stage: { flex: 1, alignItems: 'center', paddingTop: 8, overflow: 'visible', minHeight: 90 },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'visible', minHeight: 90 },
   form: { paddingHorizontal: 20, gap: 7 },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 },
-  label: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: palette.text },
-  error: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: RED },
+  label: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: palette.text, paddingHorizontal: 10 },
   input: { height: 54, borderRadius: 27, paddingHorizontal: 22, backgroundColor: palette.surface, color: palette.text, fontSize: 17 },
+  wrong: { borderWidth: 1.5, borderColor: RED, paddingHorizontal: 20.5 },
   peek: { position: 'absolute', right: 8, top: 5, width: 68, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   peekText: { fontSize: 16, fontWeight: '600', color: palette.text },
   button: { height: 58, marginTop: 8, borderRadius: 29, backgroundColor: palette.text, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 18, fontWeight: '600', color: palette.white },
-  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: 16, paddingTop: 10 },
+  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
   social: {
     width: 56, height: 56, borderRadius: 28, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center',
     shadowColor: '#3C4628', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 3,
   },
+  message: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 10 },
   problem: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: RED, textAlign: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   footerText: { fontSize: 16, color: palette.textMuted },

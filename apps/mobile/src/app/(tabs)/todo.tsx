@@ -1,20 +1,27 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, RefreshControl, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 
 import { brain, useScreenMood } from '@/components/dado/brain';
 import { Icon, taskIcon } from '@/components/icons';
-import { Button, Card, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
+import { Button, Card, Chip, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
 import { api, ApiError, query } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
 import { addDays, deviceTimeZone, formatTime, isoDate, localIso } from '@/lib/time';
-import type { Agenda, TaskItem } from '@/lib/types';
+import type { Agenda, TaskItem, TaskResult } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { useUndo } from '@/lib/undo';
 
 const CHECK_IN_HOUR = 18;
+const LENGTHS: [number, string][] = [[30, '30 min'], [60, '1 h'], [120, '2 h'], [180, '3 h'], [300, '5 h'], [480, '8 h']];
+
+/** "Thu 3:00 PM", or "Thu 3:00 PM and Fri 9:00 AM" for split work. */
+function blockTimes(blocks: TaskResult['blocks']): string {
+  const times = blocks.slice(0, 2).map((b) => `${new Date(b.start).toLocaleDateString([], { weekday: 'short' })} ${formatTime(b.start)}`);
+  if (blocks.length > 2) return `${times.join(', ')} and ${blocks.length - 2} more`;
+  return times.join(' and ');
+}
 
 function endOf(day: Date) {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59);
@@ -29,6 +36,9 @@ export default function TodoScreen() {
   const [local, setLocal] = useState<Record<string, TaskItem['status']>>({});
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
+  const [length, setLength] = useState<number | null>(null);
+  const [sizing, setSizing] = useState<TaskItem | null>(null);
+  const [asking, setAsking] = useState<TaskResult['ask']>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [acting, setActing] = useState<TaskItem | null>(null);
   const [confirming, setConfirming] = useState<TaskItem | null>(null);
@@ -45,6 +55,27 @@ export default function TodoScreen() {
 
   useScreenMood(allDone ? 'happy' : null);
 
+  /** Say what happened, with Undo, or ask when the deadline is close. */
+  function settled(result: TaskResult, message: string) {
+    reload();
+    setProblem(result.note);
+    if (result.ask) { brain.play(['gasp', 900]); setAsking(result.ask); return; }
+    toast({ message: result.blocks.length ? `Blocked ${blockTimes(result.blocks)}` : message, actionIds: result.action_ids, onUndone: reload });
+  }
+
+  async function blockAsked(ask: NonNullable<TaskResult['ask']>) {
+    setAsking(null);
+    try {
+      const result = await api<Pick<TaskResult, 'action_ids' | 'blocks'>>(`/api/inbox/${ask.id}/accept`, { method: 'POST' });
+      brain.play(['happy', 1300]);
+      haptic.success();
+      reload();
+      toast({ message: `Blocked ${blockTimes(result.blocks)}`, actionIds: result.action_ids, onUndone: reload });
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : "Couldn't block that time.");
+    }
+  }
+
   async function toggle(task: TaskItem) {
     const next = status(task) === 'done' ? 'open' : 'done';
     setLocal((s) => ({ ...s, [task.id]: next }));
@@ -53,8 +84,9 @@ export default function TodoScreen() {
       if (nowAllDone) { haptic.success(); brain.play(['happy', 3000]); } else brain.play(['happy', 1100]);
     } else brain.play(['nope', 0]);
     try {
-      const result = await api<{ action_id: string }>(`/api/tasks/${task.id}`, { method: 'PATCH', body: { status: next } });
-      if (nowAllDone) toast({ message: 'All done for today!', actionIds: [result.action_id], onUndone: reload });
+      const result = await api<TaskResult>(`/api/tasks/${task.id}${query({ timezone })}`, { method: 'PATCH', body: { status: next } });
+      const message = result.freed ? 'Done. Its blocked time is free again.' : nowAllDone ? 'All done for today!' : null;
+      if (message) toast({ message, actionIds: result.action_ids, onUndone: reload });
     } catch (error) {
       setLocal((s) => ({ ...s, [task.id]: task.status }));
       setProblem(error instanceof ApiError ? error.message : "Couldn't save that.");
@@ -65,14 +97,17 @@ export default function TodoScreen() {
     const title = draft.trim();
     brain.watch(null);
     if (!title) { brain.play(['nope', 0]); setAdding(false); return; }
+    const minutes = length;
     setDraft('');
+    setLength(null);
     setAdding(false);
     try {
-      const result = await api<{ action_id: string }>('/api/tasks', { method: 'POST', body: { title, due_at: localIso(endOf(day)) } });
+      const result = await api<TaskResult>(`/api/tasks${query({ timezone })}`, {
+        method: 'POST', body: { title, due_at: localIso(endOf(day)), ...(minutes ? { estimate_minutes: minutes, committed: true } : {}) },
+      });
       brain.play(['happy', 1300]);
       haptic.success();
-      reload();
-      toast({ message: `Added "${title}"`, actionIds: [result.action_id], onUndone: reload });
+      settled(result, `Added "${title}"`);
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : "Couldn't add that.");
     }
@@ -81,9 +116,7 @@ export default function TodoScreen() {
   async function change(task: TaskItem, body: Record<string, unknown>, message: string) {
     setActing(null);
     try {
-      const result = await api<{ action_id: string }>(`/api/tasks/${task.id}`, { method: 'PATCH', body });
-      reload();
-      toast({ message, actionIds: [result.action_id], onUndone: reload });
+      settled(await api<TaskResult>(`/api/tasks/${task.id}${query({ timezone })}`, { method: 'PATCH', body }), message);
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : "Couldn't save that.");
     }
@@ -92,10 +125,10 @@ export default function TodoScreen() {
   async function remove(task: TaskItem) {
     setConfirming(null);
     try {
-      const result = await api<{ action_id: string }>(`/api/tasks/${task.id}`, { method: 'DELETE' });
+      const result = await api<{ action_ids: string[] }>(`/api/tasks/${task.id}`, { method: 'DELETE' });
       brain.play(['nope', 0]);
       reload();
-      toast({ message: `Deleted "${task.title}"`, actionIds: [result.action_id], onUndone: reload });
+      toast({ message: `Deleted "${task.title}"`, actionIds: result.action_ids, onUndone: reload });
     } catch (error) {
       setProblem(error instanceof ApiError ? error.message : "Couldn't delete that.");
     }
@@ -117,7 +150,7 @@ export default function TodoScreen() {
   );
 
   return (
-    <Screen
+    <Screen column
       title="To-do"
       right={<RoundButton label="Add a to-do" onPress={() => { setAdding(true); setTimeout(() => input.current?.focus(), 50); }}><Icon name="plus" size={24} weight={2.6} /></RoundButton>}
       refreshControl={<RefreshControl refreshing={agenda.loading && !!agenda.data} onRefresh={reload} tintColor={palette.text} />}>
@@ -151,7 +184,7 @@ export default function TodoScreen() {
                 input.current?.measureInWindow((x, y, w, h) => brain.watch('text', { x: x + 18 + Math.min(t.length * 9, w - 40), y: y + h / 2 }));
               }}
               onSubmitEditing={add}
-              onBlur={() => { brain.watch(null); if (!draft.trim()) setAdding(false); }}
+              onBlur={() => { brain.watch(null); if (!draft.trim()) { setAdding(false); setLength(null); } }}
               placeholder="New to-do"
               placeholderTextColor={palette.textMuted}
               returnKeyType="done"
@@ -160,6 +193,16 @@ export default function TodoScreen() {
             <Button label="Add" height={48} onPress={add} />
           </View>
         )}
+        {adding && draft.trim() ? (
+          <View style={styles.lengths}>
+            <Text style={[type.small, { color: palette.textMuted }]}>Block time for it?</Text>
+            <View style={styles.chips}>
+              {LENGTHS.map(([minutes, label]) => (
+                <Chip key={minutes} label={label} selected={length === minutes} onPress={() => setLength(length === minutes ? null : minutes)} />
+              ))}
+            </View>
+          </View>
+        ) : null}
         {agenda.error ? <Notice tone="danger" text={agenda.error} style={{ marginVertical: space.md }} /> : null}
         {agenda.data && total === 0 && !adding ? (
           <Tap label="Add a to-do" onPress={() => { setAdding(true); setTimeout(() => input.current?.focus(), 50); }} style={styles.empty}>
@@ -188,13 +231,32 @@ export default function TodoScreen() {
               <SheetRow icon={<Icon name="sun" />} label="Do it today"
                 onPress={() => change(acting, { due_at: localIso(endOf(new Date())) }, `Moved "${acting.title}" to today`)} />
             )}
-            <SheetRow icon={<Icon name="clock" />} label="Find time for it" detail="Dado blocks time on your calendar"
-              onPress={() => { const t = acting.title; setActing(null); router.push({ pathname: '/chat', params: { prompt: `Find time this week to work on "${t}" and block it.` } }); }} />
+            <SheetRow icon={<Icon name="clock" />} label={acting.blocked ? 'Change blocked time' : 'Block time for it'}
+              onPress={() => { const t = acting; setActing(null); setTimeout(() => setSizing(t), 250); }} />
+            {acting.blocked && (
+              <SheetRow icon={<Icon name="close" />} label="Free its blocked time"
+                onPress={() => change(acting, { committed: false }, 'Its time is free again')} />
+            )}
             <SheetRow icon={<Icon name="trash" color={palette.danger} />} label="Delete to-do" tone="danger"
               onPress={() => { const t = acting; setActing(null); setTimeout(() => setConfirming(t), 250); }} />
           </>
         )}
       </Sheet>
+      <Sheet visible={!!sizing} onClose={() => setSizing(null)} title="How long will it take?">
+        <View style={styles.chips}>
+          {LENGTHS.map(([minutes, label]) => (
+            <Chip key={minutes} label={label} selected={sizing?.estimateMinutes === minutes} onPress={() => {
+              if (!sizing) return;
+              const t = sizing;
+              setSizing(null);
+              change(t, { committed: true, estimate_minutes: minutes }, 'Its time was already blocked');
+            }} />
+          ))}
+        </View>
+      </Sheet>
+      <Confirm visible={!!asking} title={asking?.title ?? ''} body={asking?.body} tone="primary"
+        confirmLabel={asking?.can_block ? 'Block the time' : 'Got it'} cancelLabel="Not now"
+        onConfirm={() => { if (asking?.can_block) blockAsked(asking); else setAsking(null); }} onCancel={() => setAsking(null)} />
       <Confirm visible={!!confirming} title={`Delete "${confirming?.title}"?`} body="You can undo this for a few seconds after."
         confirmLabel="Delete to-do" onConfirm={() => confirming && remove(confirming)} onCancel={() => setConfirming(null)} />
     </Screen>
@@ -244,6 +306,8 @@ const styles = StyleSheet.create({
   checked: { width: 30, height: 30, borderRadius: 15, backgroundColor: palette.text, alignItems: 'center', justifyContent: 'center' },
   unchecked: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, borderColor: palette.ring },
   addRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  addInput: { flex: 1, height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: palette.background, color: palette.text, fontSize: 17 },
+  addInput: { flex: 1, minWidth: 0, height: 48, borderRadius: 24, paddingHorizontal: 18, backgroundColor: palette.background, color: palette.text, fontSize: 17 },
+  lengths: { gap: 8, paddingBottom: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   empty: { paddingVertical: space.lg, gap: 4 },
 });

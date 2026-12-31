@@ -47,8 +47,25 @@ can't register, so this part needs a development build:
    `GOOGLE_IOS_CLIENT_ID` in the root `.env` (and on Render).
 3. `npx expo run:ios` (needs Xcode), or `npx eas-cli@latest build --profile development --platform ios`.
 
+On the website, Connect Google uses the web OAuth client instead. Add the
+site's address plus `/google-callback` to that client's authorized redirect
+URIs, such as `http://localhost:8081/google-callback` in development.
+
 While the OAuth consent screen is in Testing, add each Google account you
 connect as a test user.
+
+## Alerts while the app is closed
+
+Push notifications don't work in Expo Go. They need:
+
+1. An Expo project id: run `npx eas-cli@latest init`, then put the id in
+   `EXPO_PUBLIC_EAS_PROJECT_ID`.
+2. A development build on a real phone, with push credentials from a paid Apple
+   Developer account (`npx eas-cli@latest build --profile development --platform ios`).
+3. A backend that never sleeps, with `ALERTS_ENABLED=true`. Turn it on in one
+   server only, or every alert arrives twice.
+
+Without these, the phone still schedules its own local reminders.
 
 ## Checks
 

@@ -40,8 +40,17 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-web-browser',
     'expo-apple-authentication',
+    ['expo-calendar', { calendarPermission: 'Cal shows your Apple Calendar events next to your other plans and keeps a copy, so Dado can plan around them.' }],
+    ['expo-image-picker', {
+      cameraPermission: 'Snap a class schedule or syllabus and Dado adds your classes.',
+      photosPermission: 'Pick a screenshot of your schedule and Dado adds your classes.',
+    }],
+    ['expo-audio', { microphonePermission: 'Hold Dado to talk instead of typing.' }],
+    'expo-notifications',
     ['expo-splash-screen', { backgroundColor: '#F0E8D2', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
+  // Push notifications need an Expo project id (`npx eas-cli@latest init` makes one).
+  extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } },
   experiments: { typedRoutes: true, reactCompiler: true },
 };
 

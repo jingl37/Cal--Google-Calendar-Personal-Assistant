@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 import accounts as acct
+import config
 from calendar_assist import get_account
 from deps import any_calendar_user
 from supabase_store import AuthUser, current_user, rest
@@ -52,9 +53,17 @@ async def get_accounts(user: AuthUser = Depends(current_user)):
     return await accounts_payload(user)
 
 
+@router.get("/api/accounts/google/client")
+async def google_web_client(user: AuthUser = Depends(current_user)):
+    """The website's Google client id (public), so it can start Google sign-in."""
+    if not config.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google sign-in isn't set up on the server yet.")
+    return {"client_id": config.GOOGLE_CLIENT_ID}
+
+
 @router.post("/api/accounts/google/code")
 async def connect_google_with_code(input_data: GoogleCodeInput, user: AuthUser = Depends(current_user)):
-    """The iPhone app's Google sign-in: trade the code, then add the account."""
+    """Google sign-in from the app or website: trade the code, then add the account."""
     tokens = await acct.exchange_code(input_data.code, input_data.code_verifier, input_data.redirect_uri, input_data.client_id)
     if "https://www.googleapis.com/auth/calendar" not in tokens.get("scope", ""):
         raise HTTPException(status_code=400, detail="Cal needs calendar access. Connect again and leave the calendar box ticked.")
@@ -106,8 +115,8 @@ async def update_calendar(calendar_id: str, input_data: CalendarPatch, user: Aut
         raise HTTPException(status_code=404, detail="That calendar isn't connected.")
     changes = input_data.model_dump(exclude_none=True)
     if changes.get("is_default"):
-        if calendar.get("account_id") is None or not calendar.get("writable"):
-            raise HTTPException(status_code=400, detail="Pick a Google calendar you can edit as the default.")
+        if not calendar.get("writable"):
+            raise HTTPException(status_code=400, detail="Pick a calendar you can edit as the default.")
         # Only one default: clear the old one first (a unique index enforces it).
         await rest(user, "PATCH", "calendars", params={"user_id": f"eq.{user.id}", "is_default": "is.true"},
                    payload={"is_default": False})

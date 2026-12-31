@@ -1,10 +1,12 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 
 import { api, ApiError } from './api';
 import { config } from './config';
 import type { AccountsPayload } from './types';
+import { startWebGoogleConnect } from './web-google';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -40,6 +42,18 @@ export function useGoogleConnect(onConnected: (payload: AccountsPayload) => void
   const [error, setError] = useState<string | null>(null);
 
   async function connect() {
+    if (Platform.OS === 'web') {
+      // The website goes to Google in this tab and comes back to /google-callback.
+      setError(null);
+      setBusy(true);
+      try {
+        await startWebGoogleConnect();
+      } catch (caught) {
+        setBusy(false);
+        setError(caught instanceof ApiError ? caught.message : "Google sign-in didn't start. Try again.");
+      }
+      return;
+    }
     if (!clientId) {
       setError('Add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID to apps/mobile/.env to connect Google.');
       return;

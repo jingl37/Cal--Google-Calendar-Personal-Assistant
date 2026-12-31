@@ -4,13 +4,29 @@ Render starts this with `uvicorn chatbot:app`. Each area of the API lives in
 its own module under routes/.
 """
 
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import config  # noqa: F401  (loads .env before anything reads settings)
-from routes import accounts, actions, brief, chat, conversations, devices, events, inbox, profile, schedule, tasks
+import alerts
+from routes import (
+    accounts, actions, brief, chat, conversations, device_calendar, devices, events, extract, google_push, inbox, memory,
+    profile, schedule, tasks, voice,
+)
 
-app = FastAPI(title="Cal API")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker = asyncio.create_task(alerts.run_forever()) if config.ALERTS_ENABLED else None
+    yield
+    if worker:
+        worker.cancel()
+
+
+app = FastAPI(title="Cal API", lifespan=lifespan)
 
 # Let the local Vite app and the deployed frontend call this API. The iPhone
 # app is not a browser, so CORS doesn't apply to it.
@@ -31,7 +47,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (profile, accounts, events, tasks, inbox, actions, brief, conversations, schedule, chat, devices):
+# device_calendar goes before accounts, whose /{account_id} paths would catch "device".
+for module in (profile, device_calendar, accounts, events, tasks, inbox, actions, brief, conversations, schedule, chat,
+               devices, extract, google_push, memory, voice):
     app.include_router(module.router)
 
 

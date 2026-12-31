@@ -6,18 +6,23 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
+import { useLayout, VP } from '@/lib/layout';
 import { palette, radius, shadow, space, type } from '@/lib/theme';
 
 export const TAB_BAR_SPACE = 120;
 
 /** A tab screen: cream background, big title, room for the floating tab bar. */
-export function Screen({ title, right, children, refreshControl, scroll = true }: {
+export function Screen({ title, right, children, refreshControl, scroll = true, column }: {
   title?: string;
+  /** Settings and lists read better in one column on a wide screen. */
+  column?: boolean;
   right?: ReactNode;
   children: ReactNode;
   refreshControl?: React.ReactElement<RefreshControlProps>;
   scroll?: boolean;
 }) {
+  const { wide } = useLayout();
+  const content = [styles.content, wide && styles.wideContent, wide && column && { maxWidth: 760 }];
   const header = title ? (
     <View style={styles.header}>
       <Text accessibilityRole="header" style={[type.title, { color: palette.text, flex: 1 }]}>{title}</Text>
@@ -27,13 +32,13 @@ export function Screen({ title, right, children, refreshControl, scroll = true }
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: palette.background }}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+        <ScrollView contentContainerStyle={content} keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
           {header}
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.content, { flex: 1 }]}>
+        <View style={[content, { flex: 1 }]}>
           {header}
           {children}
         </View>
@@ -70,7 +75,9 @@ export function Tap({ onPress, onLongPress, children, style, label, role = 'butt
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled, selected, checked: role === 'checkbox' || role === 'switch' ? selected : undefined }}
+      aria-disabled={disabled}
+      aria-selected={role === 'checkbox' || role === 'switch' ? undefined : selected}
+      aria-checked={role === 'checkbox' || role === 'switch' ? !!selected : undefined}
       disabled={disabled}
       onPressIn={() => to(0.96)}
       onPressOut={() => to(1)}
@@ -164,6 +171,7 @@ export function Notice({ text, tone = 'muted', style }: { text: string; tone?: '
  */
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { wide } = useLayout();
   const [mounted, setMounted] = useState(visible);
   const y = useState(() => new Animated.Value(600))[0];
   const fade = useState(() => new Animated.Value(0))[0];
@@ -210,13 +218,51 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(47,71,51,0.28)', opacity: fade }]}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
       </Animated.View>
+      {wide ? (
+        // Wide screens: a panel slides in from the right instead (VectorLab surfaces).
+        <Animated.View accessibilityViewIsModal style={[styles.panel, {
+          transform: [{ translateX: y.interpolate({ inputRange: [0, 600], outputRange: [0, 480] }) }],
+        }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.md }}>
+            <Text accessibilityRole="header" style={[type.heading, { color: palette.text, fontSize: 22, flex: 1 }]}>{title}</Text>
+            <Tap label="Close" onPress={onClose} style={styles.close}><Text style={{ fontSize: 22, color: palette.text }}>{'\u00D7'}</Text></Tap>
+          </View>
+          <ScrollView>{children}</ScrollView>
+        </Animated.View>
+      ) : (
       <Animated.View {...drag}
         style={[styles.sheet, { paddingBottom: insets.bottom + space.lg, transform: [{ translateY: y }] }]}>
         <View style={styles.grabber} />
         {title ? <Text accessibilityRole="header" style={[type.heading, { color: palette.text, fontSize: 22, marginBottom: space.md }]}>{title}</Text> : null}
         {children}
       </Animated.View>
+      )}
     </Modal>
+  );
+}
+
+/** A labeled text field: the label always shows above (VectorLab labels). */
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={[type.small, { color: palette.text, fontWeight: '600' }]}>{label}</Text>
+      {children}
+      {error ? <Notice tone="danger" text={error} style={{ marginTop: 0 }} /> : hint ? <Text style={[type.caption, { color: palette.textMuted }]}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export const inputStyle: TextStyle = {
+  height: 54, borderRadius: 18, paddingHorizontal: 18, backgroundColor: palette.background, color: palette.text, fontSize: 17,
+};
+
+/** A pill to pick one of a few values. Selected is dark green. */
+export function Chip({ label, selected, onPress, a11y }: { label: string; selected?: boolean; onPress: () => void; a11y?: string }) {
+  return (
+    <Tap role="checkbox" selected={selected} label={a11y ?? label} onPress={onPress}
+      style={[styles.chip, { backgroundColor: selected ? palette.text : palette.background }]}>
+      <Text style={[type.strong, { fontSize: 16, color: selected ? palette.white : palette.text }]}>{label}</Text>
+    </Tap>
   );
 }
 
@@ -239,12 +285,13 @@ export function SheetRow({ label, detail, onPress, tone = 'normal', icon }: {
 }
 
 /** "Are you sure?" only for deletes and sign-out; the button names what happens. */
-export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Keep it', onConfirm, onCancel }: {
+export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Keep it', tone = 'danger', onConfirm, onCancel }: {
   visible: boolean;
   title: string;
   body?: string;
   confirmLabel: string;
   cancelLabel?: string;
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -255,7 +302,7 @@ export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Kee
           <Text accessibilityRole="header" style={[type.heading, { color: palette.text, fontSize: 22, textAlign: 'center' }]}>{title}</Text>
           {body ? <Text style={[type.body, { color: palette.textMuted, textAlign: 'center', marginTop: space.sm }]}>{body}</Text> : null}
           <View style={{ gap: space.sm, marginTop: space.xl }}>
-            <Button label={confirmLabel} kind="danger" height={52} onPress={onConfirm} />
+            <Button label={confirmLabel} kind={tone} height={52} onPress={onConfirm} />
             <Button label={cancelLabel} kind="soft" height={52} onPress={onCancel} />
           </View>
         </View>
@@ -266,6 +313,10 @@ export function Confirm({ visible, title, body, confirmLabel, cancelLabel = 'Kee
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: TAB_BAR_SPACE + 40, gap: 18 },
+  wideContent: { width: '100%', maxWidth: VP.page, alignSelf: 'center', paddingHorizontal: 40, paddingTop: 32, paddingBottom: 56 },
+  panel: { position: 'absolute', top: 0, right: 0, bottom: 0, width: 440, backgroundColor: palette.surface, padding: 24, ...shadow.float },
+  chip: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.background },
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: space.md },
   card: { borderRadius: radius.card, padding: space.lg },
   button: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },

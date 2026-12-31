@@ -27,7 +27,7 @@ def test_deadline_risk_proposes_first_free_block():
               "estimate_minutes": 90, "block_event_id": None}]
     items = [event("Class", "2026-12-18T09:00:00-05:00", "2026-12-18T11:00:00-05:00")]
     risks = proactive.deadlines_at_risk(tasks, items, NOW, TZ)
-    assert risks[0]["proposed_block"] == {"start": "2026-12-18T11:00:00-05:00", "end": "2026-12-18T12:30:00-05:00"}
+    assert risks[0]["proposed_blocks"] == [{"start": "2026-12-18T11:00:00-05:00", "end": "2026-12-18T12:30:00-05:00"}]
 
 
 def test_blocked_or_far_tasks_are_not_at_risk():

@@ -3,27 +3,18 @@
 A request binds the signed-in user's accounts with `set_calendar_accounts`.
 Reads cover every visible calendar on every account; writes go to the
 user's default calendar unless the event already lives somewhere else.
-
-The tool functions below are handed to the model, so their names, arguments and
-docstrings are part of the agent's prompt.
 """
 
-import json
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone as utc_timezone
+from datetime import datetime, timezone as utc_timezone
 
 from dateutil import parser
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from zoneinfo import ZoneInfo
 
 SCOPES = ["https://www.googleapis.com/auth/calendar"]
 WRITABLE_ROLES = ("owner", "writer")
-# Resolving a title against the whole calendar matches events from years ago,
-# so title lookups only consider a window around today.
-NAME_LOOKUP_PAST = timedelta(days=30)
-NAME_LOOKUP_FUTURE = timedelta(days=365)
 # Read-only Google subscriptions. They are noise on the timeline and would
 # raise phantom "you are double booked" warnings against every holiday.
 IGNORED_CALENDAR_SUFFIXES = (
@@ -67,16 +58,17 @@ ACTION_SINK: ContextVar[list | None] = ContextVar("calendar_action_sink", defaul
 
 
 def set_calendar_accounts(accounts: list[BoundAccount], default_target: WriteTarget | None = None):
-    """Bind one signed-in user's accounts to the current request context."""
+    """Bind one signed-in user's accounts to the current request context.
+
+    No default target means new events stay in Cal only.
+    """
     CURRENT_ACCOUNTS.set(tuple(accounts))
-    if default_target is None and accounts:
-        default_target = WriteTarget(accounts[0].id, "primary")
     DEFAULT_TARGET.set(default_target)
 
 
 def set_calendar_credentials(credentials):
     """Single-account shortcut, kept for scripts and tests."""
-    set_calendar_accounts([BoundAccount(id=LEGACY_ACCOUNT_ID, credentials=credentials)])
+    set_calendar_accounts([BoundAccount(id=LEGACY_ACCOUNT_ID, credentials=credentials)], WriteTarget(LEGACY_ACCOUNT_ID))
 
 
 def start_recording() -> list:
@@ -160,12 +152,17 @@ def readable_calendars(account: BoundAccount) -> list[dict]:
     return [calendar for calendar in account.calendars if calendar.get("visible", True)]
 
 
-def list_events_in_window(start_iso: str, end_iso: str, single_events: bool = True):
-    """Collect events across every visible calendar, tagged with their source."""
+def list_events_in_window(start_iso: str, end_iso: str, single_events: bool = True, skip: frozenset = frozenset()):
+    """Collect events across every visible calendar, tagged with their source.
+
+    `skip` holds (account id, calendar id) pairs already read from Cal's store.
+    """
     collected = []
     for account in bound_accounts():
         service = account.service()
         for calendar in readable_calendars(account):
+            if (account.id, calendar["external_id"]) in skip:
+                continue
             page_token = None
             while True:
                 result = service.events().list(
@@ -233,6 +230,17 @@ def remove_event(event: dict, summary_label: str | None = None) -> None:
     _record("delete", account_id, calendar_id, event["id"], summary_label or f'Deleted "{event.get("summary", "event")}"', before=_strip_tags(event))
 
 
+def restore_event(account_id: str, calendar_id: str, event_id: str, body: dict) -> dict:
+    """Bring back a deleted event, keeping its id when Google still has it."""
+    events = get_calendar_service(account_id).events()
+    try:
+        return events.patch(calendarId=calendar_id, eventId=event_id, body={"status": "confirmed"}).execute()
+    except HttpError as exc:
+        if exc.resp.status not in (400, 403, 404, 410):
+            raise
+        return events.insert(calendarId=calendar_id, body={**body, "status": "confirmed"}).execute()
+
+
 def get_event(account_id: str, calendar_id: str, event_id: str) -> dict:
     """Fetch one event and tag it like list_events_in_window does."""
     account = get_account(account_id)
@@ -246,47 +254,6 @@ def get_event(account_id: str, calendar_id: str, event_id: str) -> dict:
     return event
 
 
-def create_new_calendar_event(
-        summary: str,
-        start_time: str,
-        end_time: str,
-        time_zone: str,
-        description: str = None,
-        location: str = None,
-        recurrence: list[str] = None,
-):
-    """
-    Creates a new event on the user's default calendar.
-
-    Args:
-        summary: The title of the event (e.g., 'Lunch with Sarah').
-        start_time: Start time in ISO 8601 format (e.g., '2026-06-09T13:00:00').
-        end_time: End time in ISO 8601 format (e.g., '2026-06-09T14:00:00').
-        time_zone: The IANA timezone string (e.g., 'America/New_York' or 'UTC').
-        description: Optional details about the event.
-        location: Optional location details.
-        recurrence: A list of RFC 5545 recurrence rule strings (e.g., ['FREQ=DAILY'])
-    """
-    event = {
-        "summary": summary,
-        "start": {"dateTime": start_time, "timeZone": time_zone},
-        "end": {"dateTime": end_time, "timeZone": time_zone},
-    }
-    if description:
-        event["description"] = description
-    if location:
-        event["location"] = location
-    if recurrence:
-        event["recurrence"] = recurrence
-
-    try:
-        insert_event(event)
-    except HttpError as e:
-        return json.dumps({"error": f"Failed to create event: {e.reason}", "status_code": e.resp.status})
-
-    return f"Event \"{summary}\" created!"
-
-
 def event_start(event):
     """Sortable start moment for an event, tolerating all-day and malformed entries."""
     value = event.get("start", {})
@@ -295,168 +262,3 @@ def event_start(event):
         return datetime.max.replace(tzinfo=utc_timezone.utc)
     moment = parser.isoparse(text)
     return moment if moment.tzinfo else moment.replace(tzinfo=utc_timezone.utc)
-
-
-def describe_event(event):
-    """Short human label used when several events share a title."""
-    start = event.get("start", {})
-    where = f" ({event['accountLabel']})" if event.get("accountLabel") else ""
-    return f"{event.get('summary', 'Untitled')} on {(start.get('dateTime') or start.get('date') or 'an unknown date')[:10]}{where}"
-
-
-def find_events_by_name(event_name: str, on_date: str = None):
-    """Internal helper returning every event near today whose title matches.
-
-    Recurring events are left unexpanded so that acting on a class series
-    affects the whole series rather than a single arbitrary instance.
-    """
-    now = datetime.now(utc_timezone.utc)
-    wanted = event_name.strip().lower()
-    candidates = list_events_in_window(
-        (now - NAME_LOOKUP_PAST).isoformat(),
-        (now + NAME_LOOKUP_FUTURE).isoformat(),
-        single_events=False,
-    )
-    matches = [item for item in candidates if (item.get("summary") or "").strip().lower() == wanted]
-    if on_date:
-        matches = [item for item in matches if str(event_start(item).date()) == on_date]
-    return sorted(matches, key=event_start)
-
-
-def resolve_event(event_name: str, on_date: str = None):
-    """Pick the one event a title refers to, or explain why it is ambiguous."""
-    matches = find_events_by_name(event_name, on_date)
-    if not matches:
-        return None, f'Event "{event_name}" not found.'
-    # The same event copied onto several calendars is one event to the user.
-    writable = [item for item in matches if item.get("accessRole") in WRITABLE_ROLES]
-    if len(matches) > 1 and len({event_start(item) for item in matches}) == 1 and writable:
-        matches = writable[:1]
-    if len(matches) > 1:
-        options = "; ".join(describe_event(item) for item in matches[:5])
-        return None, f'Several events are called "{event_name}" ({options}). Ask the user which date they mean and pass it as on_date.'
-    return matches[0], None
-
-
-def delete_calendar_event(event_name: str, on_date: str = None):
-    """
-    Delete an event from the calendar using its summary/title name.
-
-    Args:
-        event_name: The exact title of the event to delete (e.g., 'Math Class').
-        on_date: Optional 'YYYY-MM-DD' date used to choose between events sharing a title.
-    """
-    try:
-        event, problem = resolve_event(event_name, on_date)
-        if problem:
-            return problem
-        remove_event(event)
-    except PermissionError as e:
-        return str(e)
-    except HttpError as e:
-        return json.dumps({"error": f"Failed to delete event: {e.reason}", "status_code": e.resp.status})
-
-    return f"Event \"{event_name}\" deleted!"
-
-
-def get_calendar_event(start_date_time: str, end_date_time: str):
-    """
-    Returns all events for a chosen time frame.
-
-    Args:
-        start_date_time: Start window in ISO 8601 format (e.g., '2026-06-09T00:00:00Z').
-        end_date_time: End window in ISO 8601 format (e.g., '2026-06-09T23:59:59Z').
-    """
-    try:
-        # Recurring series are expanded so each real meeting is counted.
-        return list_events_in_window(start_date_time, end_date_time)
-    except HttpError as e:
-        return json.dumps({"error": f"Failed to fetch events: {e.reason}", "status_code": e.resp.status})
-
-
-def update_calendar_event(event_name: str, changes_to_event: dict, on_date: str = None):
-    """
-    Updates event by event name
-
-    Args:
-        event_name: The current summary/title of the event to modify (e.g., 'Math Class').
-        changes_to_event: A dictionary containing the updated fields for the event body.
-            Supported keys include:
-            - 'summary': (str) New title of the event.
-            - 'location': (str) New location.
-            - 'description': (str) New description.
-            - 'start': (dict) New start time, e.g., {'dateTime': '2026-06-09T14:00:00', 'timeZone': 'UTC'}
-            - 'end': (dict) New end time, e.g., {'dateTime': '2026-06-09T15:00:00', 'timeZone': 'UTC'}
-        on_date: Optional 'YYYY-MM-DD' date used to choose between events sharing a title.
-
-    """
-    try:
-        event, problem = resolve_event(event_name, on_date)
-        if problem:
-            return problem
-        replace_event(event, changes_to_event)
-    except PermissionError as e:
-        return str(e)
-    except HttpError as e:
-        return json.dumps({"error": f"Failed to update event: {e.reason}", "status_code": e.resp.status})
-
-    return f"Event \"{event_name}\" updated!"
-
-
-def is_calendar_slot_free(start_date_time: str, end_date_time: str):
-    """
-    Determines if a time slot is free given start and end time
-
-     Args:
-        start_date_time: Start window in ISO 8601 format (e.g., '2026-06-09T00:00:00Z').
-        end_date_time: End window in ISO 8601 format (e.g., '2026-06-09T23:59:59Z').
-
-    """
-    events = get_calendar_event(start_date_time, end_date_time)
-
-    if isinstance(events, str):
-        return events
-
-    return not events
-
-
-def get_calendar_free_slot(date: str, time_zone: str, start_time: str = "T00:00:00", end_time: str = "T23:59:59"):
-    """Returns available free time slots for a given date.
-
-    Args:
-        date: The date to check in YYYY-MM-DD format (e.g., '2026-06-09').
-        time_zone: The IANA timezone string (e.g., 'America/New_York' or 'UTC').
-        start_time: Optional limit start (e.g., 'T09:00:00').
-        end_time: Optional limit end (e.g., 'T17:00:00').
-    """
-    window_start = parser.isoparse(f"{date}{start_time}").replace(tzinfo=ZoneInfo(time_zone))
-    window_end = parser.isoparse(f"{date}{end_time}").replace(tzinfo=ZoneInfo(time_zone))
-
-    try:
-        events = list_events_in_window(window_start.isoformat(), window_end.isoformat())
-    except HttpError as e:
-        return json.dumps({"error": f"Failed to fetch events: {e.reason}", "status_code": e.resp.status})
-
-    taken_slots = []
-    for event in events:
-        start = event.get("start", {}).get("dateTime")
-        end = event.get("end", {}).get("dateTime")
-        # Skip all-day events (they only have "date", not "dateTime") or malformed events
-        if not start or not end:
-            continue
-        taken_slots.append((parser.isoparse(start), parser.isoparse(end)))
-
-    taken_slots.sort(key=lambda x: x[0])
-
-    free_slots = []
-    current = window_start
-    for slot_start, slot_end in taken_slots:
-        if slot_start > current:
-            free_slots.append(f"{current.isoformat()} → {slot_start.isoformat()}")
-        if slot_end > current:
-            current = slot_end
-
-    if current < window_end:
-        free_slots.append(f"{current.isoformat()} → {window_end.isoformat()}")
-
-    return free_slots

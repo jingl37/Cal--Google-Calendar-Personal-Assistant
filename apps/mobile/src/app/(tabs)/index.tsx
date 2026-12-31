@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brain } from '@/components/dado/brain';
@@ -8,10 +8,13 @@ import { Dado } from '@/components/dado/dado';
 import { useTalkToDado } from '@/components/tab-bar';
 import { Tap } from '@/components/ui';
 import { query } from '@/lib/api';
+import { haptic } from '@/lib/haptics';
+import { useLayout } from '@/lib/layout';
 import { deviceTimeZone } from '@/lib/time';
 import type { Home } from '@/lib/types';
 import { palette, shadow, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { useHoldToTalk } from '@/lib/voice';
 
 const REFRESH_MS = 60_000;
 
@@ -21,12 +24,16 @@ const REFRESH_MS = 60_000;
  * your to-dos, your next event and anything waiting for you. Tap Dado to talk.
  */
 export default function HomeScreen() {
-  const { width, height } = useWindowDimensions();
+  const { width, height, wide } = useLayout();
   const home = useApi<Home>(`/api/home${query({ timezone: deviceTimeZone() })}`);
   const { reacting, talk } = useTalkToDado();
+  // Hold Dado to talk: let go and the words go straight to the chat.
+  const voice = useHoldToTalk((text) => router.push({ pathname: '/chat', params: { prompt: text } }));
+  const listening = voice.state !== 'idle';
   const { reload } = home;
   const today = new Date();
-  const size = Math.min(350, width - 40, height * 0.42);
+  const stageWidth = wide ? Math.min(width - 248, 760) : width;
+  const size = wide ? Math.min(380, height * 0.48) : Math.min(350, width - 40, height * 0.42);
   const data = home.data;
 
   useFocusEffect(useCallback(() => {
@@ -51,7 +58,7 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <View style={styles.stage}>
+      <View style={[styles.stage, { width: stageWidth, alignSelf: 'center' }]}>
         <View style={styles.bubbles}>
           {todoText && !reacting && (
             <Bubble size={108} delay={0} tail="right" label={todoText} onPress={() => router.navigate('/todo')}
@@ -64,10 +71,15 @@ export default function HomeScreen() {
           )}
         </View>
 
-        <Tap onPress={() => talk({ hello })} label="Talk to Dado" hint="Opens the chat"
+        <Pressable accessibilityRole="button" accessibilityLabel="Talk to Dado"
+          accessibilityHint="Tap to open the chat, or press and hold to say something"
+          onPress={() => { if (!listening) talk({ hello }); }}
+          onLongPress={() => { haptic.pick(); brain.play(['ready', 0]); voice.start(); }}
+          onPressOut={() => { if (listening) { brain.rest(); voice.stop(); } }}
+          delayLongPress={300}
           style={{ width: size, height: size, alignSelf: 'center', marginTop: 96 }}>
           <Dado size={size} mood={data?.mood ?? null} reacting={reacting} />
-        </Tap>
+        </Pressable>
 
         <View style={styles.footer}>
           {data && data.alerts > 0 && !reacting ? (
@@ -79,8 +91,11 @@ export default function HomeScreen() {
           ) : <View />}
           {!reacting && (
             <Drift delay={400}>
-              <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={styles.pill}>
-                <Text style={styles.pillText}>{home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me to talk'}</Text>
+              <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={[styles.pill, listening && { maxWidth: stageWidth - 60 }]}>
+                <Text style={styles.pillText} numberOfLines={2}>
+                  {listening ? (voice.state === 'thinking' ? 'Got it\u2026' : voice.heard || 'I\u2019m listening\u2026')
+                    : voice.error ?? (home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me, or hold to talk')}
+                </Text>
                 <View style={[styles.dot, { left: 4, top: -8, width: 18, height: 18 }]} />
                 <View style={[styles.dot, { left: -10, top: -20, width: 10, height: 10 }]} />
               </Tap>

@@ -5,19 +5,23 @@ and `undo_action` reverses it. Rows are read and written as the signed-in
 user, so row-level security stays the final ownership check.
 """
 
-from datetime import datetime, timezone
+import hashlib
+import re
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
+from dateutil.rrule import rrulestr
 from fastapi import HTTPException
 from googleapiclient.errors import HttpError
 from starlette.concurrency import run_in_threadpool
 
-from calendar_assist import ACTION_SINK, get_calendar_service
-from supabase_store import AuthUser, rest
+from calendar_assist import get_calendar_service, restore_event
+from supabase_store import AuthUser, admin_rest, rest
 
 TASK_FIELDS = ("title", "notes", "due_at", "estimate_minutes", "status", "committed", "remind_at",
                "completed_at", "rolled_over_count", "origin", "origin_note", "block_event_id")
 EVENT_FIELDS = ("calendar_id", "title", "description", "location", "starts_at", "ends_at", "all_day",
-                "timezone", "status", "origin", "origin_note", "link_group")
+                "timezone", "status", "origin", "origin_note", "link_group", "recurrence", "external_id", "etag")
 # Google adds these on save; sending stale copies back makes an update fail.
 GOOGLE_READ_ONLY = ("id", "etag", "sequence", "htmlLink", "created", "updated", "iCalUID",
                     "creator", "organizer", "kind", "hangoutLink", "conferenceData")
@@ -48,10 +52,13 @@ async def log_action(user: AuthUser, actor: str, action: str, target_type: str, 
 async def flush_recorded_actions(user: AuthUser, sink: list | None, actor: str) -> list[dict]:
     """Store the Google writes a request made, so each one can be undone."""
     saved = []
-    for item in sink or []:
+    # Emptied in place: an agent turn makes several writes with the same sink.
+    items = list(sink or [])
+    if sink:
+        sink.clear()
+    for item in items:
         saved.append(await log_action(user, actor, item["action"], item["target_type"], item["target_id"],
                                       item["summary"], item.get("before"), item.get("after"), item.get("target_ref")))
-    ACTION_SINK.set(None)
     return saved
 
 
@@ -63,6 +70,8 @@ async def list_actions(user: AuthUser, limit: int = 20) -> list[dict]:
 
 
 async def undo_action(user: AuthUser, action_id: str) -> dict:
+    import sync  # here, because sync also imports this module
+
     rows = await rest(user, "GET", "action_log", params={"id": f"eq.{action_id}", "user_id": f"eq.{user.id}", "select": "*"})
     if not rows:
         raise HTTPException(status_code=404, detail="Nothing to undo there.")
@@ -70,16 +79,26 @@ async def undo_action(user: AuthUser, action_id: str) -> dict:
     if entry.get("undone_at"):
         raise HTTPException(status_code=409, detail="That was already undone.")
 
+    # Google reports our own undo back on the next sync; it isn't an outside change.
+    google = (entry.get("after") or {}).get("google") if entry["target_type"] == "event" else None
+    ref = google or (entry.get("target_ref") if entry["target_type"] == "google_event" else None)
+    if ref:
+        sync.mark_own(user, google["event_id"] if google else entry["target_id"])
+
     kind, action = entry["target_type"], entry["action"]
     if kind in ("task", "event"):
         await _undo_store(user, "tasks" if kind == "task" else "events", action, entry)
     elif kind == "google_event":
-        await _undo_google(entry)
-    else:
+        restored = await _undo_google(entry)
+        if restored:
+            sync.mark_own(user, restored["id"])
+    elif kind != "habit":  # a forgotten habit comes back once this entry is marked undone
         raise HTTPException(status_code=400, detail="Cal can't undo that kind of change yet.")
 
     await rest(user, "PATCH", "action_log", params={"id": f"eq.{action_id}"}, payload={"undone_at": now_iso()})
-    return {"undone": True, "summary": entry["summary"]}
+    if ref:
+        await sync.absorb(user, ref.get("account_id"), ref.get("calendar_id"))
+    return {"undone": True, "summary": entry["summary"], "action": action, "target_type": kind, "target_id": entry["target_id"]}
 
 
 async def _undo_store(user: AuthUser, table: str, action: str, entry: dict):
@@ -90,11 +109,31 @@ async def _undo_store(user: AuthUser, table: str, action: str, entry: dict):
             # The event was also copied to Google; take that copy back too.
             await _undo_google({"action": "create", "target_id": google["event_id"], "target_ref": google})
         await rest(user, "DELETE", table, params=target)
+        series = (entry.get("after") or {}).get("series")
+        if series:
+            # It was one changed meeting of a repeating event: bring the original back.
+            where = {"id": f"eq.{series['id']}", "user_id": f"eq.{user.id}"}
+            rows = await rest(user, "GET", table, params={**where, "select": "recurrence"})
+            if rows:
+                await rest(user, "PATCH", table, params=where, payload={
+                    "recurrence": [line for line in rows[0]["recurrence"] or [] if line != series["line"]]})
     elif action == "update":
         fields = TASK_FIELDS if table == "tasks" else EVENT_FIELDS
-        await rest(user, "PATCH", table, params=target, payload=_only(entry["before"] or {}, fields))
+        before = _only(entry["before"] or {}, fields)
+        await rest(user, "PATCH", table, params=target, payload=await _with_live_block(user, table, entry["target_id"], before))
     elif action == "delete":
-        await rest(user, "POST", table, payload=entry["before"])
+        await rest(user, "POST", table, payload=await _with_live_block(user, table, entry["target_id"], entry["before"]))
+
+
+async def _with_live_block(user: AuthUser, table: str, task_id: str, row: dict) -> dict:
+    """A to-do's old row may name a block that is gone, or that came back from
+    Google under a new id. Point it at one that exists."""
+    if table != "tasks" or not row.get("block_event_id"):
+        return row
+    blocks = await rest(user, "GET", "events", params={
+        "user_id": f"eq.{user.id}", "link_group": f"eq.{task_id}", "origin": "eq.block", "select": "id", "order": "starts_at.asc"}) or []
+    ids = [b["id"] for b in blocks]
+    return row if row["block_event_id"] in ids else {**row, "block_event_id": ids[0] if ids else None}
 
 
 async def _undo_google(entry: dict):
@@ -111,13 +150,17 @@ async def _undo_google(entry: dict):
                     raise
         elif entry["action"] == "update":
             body = {k: v for k, v in (entry["before"] or {}).items() if k not in GOOGLE_READ_ONLY}
-            events.patch(calendarId=calendar_id, eventId=event_id, body=body).execute()
+            # A patch merges, so clear the other kind of time (all-day or timed).
+            for side in ("start", "end"):
+                if side in body:
+                    body[side] = {"date": None, "dateTime": None, **body[side]}
+            return events.patch(calendarId=calendar_id, eventId=event_id, body=body).execute()
         elif entry["action"] == "delete":
             body = {k: v for k, v in (entry["before"] or {}).items() if k not in GOOGLE_READ_ONLY}
-            events.insert(calendarId=calendar_id, body=body).execute()
+            return restore_event(account_id, calendar_id, event_id, body)
 
     try:
-        await run_in_threadpool(run)
+        return await run_in_threadpool(run)
     except HttpError as exc:
         raise HTTPException(status_code=502, detail="Google wouldn't take the change back. Try again in a moment.") from exc
 
@@ -170,16 +213,76 @@ async def delete_task(user: AuthUser, task_id: str, actor: str = "user") -> dict
 # Cal-only events
 # ---------------------------------------------------------------------------
 
+def _until_in_utc(rule: str) -> str:
+    """dateutil needs UNTIL in UTC; a bare date means the end of that day."""
+    return re.sub(r"UNTIL=(\d{8})(T\d{6})?Z?", lambda m: f"UNTIL={m[1]}{m[2] or 'T235959'}Z", rule)
+
+
+def occurrence_id(row_id: str, start: datetime) -> str:
+    return f'{row_id}_{start.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")}'
+
+
+def skip_line(moment: datetime) -> str:
+    return f'EXDATE:{moment.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")}'
+
+
+def expand(row: dict, start: datetime, end: datetime) -> list[dict]:
+    """A repeating Cal event as one row per meeting inside the window."""
+    lines = row.get("recurrence") or []
+    zone = ZoneInfo(row.get("timezone") or "UTC")
+    first = datetime.fromisoformat(row["starts_at"]).astimezone(zone)
+    length = datetime.fromisoformat(row["ends_at"]) - datetime.fromisoformat(row["starts_at"])
+    skipped = {line.removeprefix("EXDATE:") for line in lines if line.startswith("EXDATE:")}
+    found = []
+    for line in lines:
+        if line.startswith("EXDATE"):
+            continue
+        rule = rrulestr(_until_in_utc(line.removeprefix("RRULE:")), dtstart=first)
+        # Weekly for ten years is about 520; the cap only stops a runaway rule.
+        for moment in rule.xafter(start - length, count=600, inc=True):
+            if moment >= end:
+                break
+            key = moment.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            if key in skipped or moment + length <= start:
+                continue
+            found.append({**row, "id": occurrence_id(row["id"], moment), "series_id": row["id"],
+                          "starts_at": moment.isoformat(), "ends_at": (moment + length).isoformat()})
+    return found
+
+
+def check_recurrence(lines: list[str] | None, start_iso: str):
+    """Reject a repeat rule Cal can't follow, before it is saved."""
+    try:
+        for line in lines or []:
+            rrulestr(_until_in_utc(line.removeprefix("RRULE:")), dtstart=datetime.fromisoformat(start_iso).astimezone(timezone.utc))
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="Cal couldn't follow that repeat rule.") from exc
+
+
+async def all_rows(user: AuthUser, table: str, params: dict) -> list[dict]:
+    """Every matching row. Supabase returns at most 1,000 at a time."""
+    rows, size = [], 1000
+    while True:
+        page = await rest(user, "GET", table, params={**params, "limit": str(size), "offset": str(len(rows))}) or []
+        rows.extend(page)
+        if len(page) < size:
+            return rows
+
+
 async def list_store_events(user: AuthUser, start_iso: str, end_iso: str, calendar_ids: list[str] | None = None) -> list[dict]:
     params = {
-        "user_id": f"eq.{user.id}", "select": "*", "order": "starts_at.asc",
-        "starts_at": f"lt.{end_iso}", "ends_at": f"gt.{start_iso}", "status": "neq.cancelled",
+        "user_id": f"eq.{user.id}", "select": "*", "order": "starts_at.asc,id.asc",
+        "starts_at": f"lt.{end_iso}", "status": "neq.cancelled",
     }
     if calendar_ids is not None:
         if not calendar_ids:
             return []
         params["calendar_id"] = f"in.({','.join(calendar_ids)})"
-    return await rest(user, "GET", "events", params=params) or []
+    rows = await all_rows(user, "events", {**params, "ends_at": f"gt.{start_iso}", "recurrence": "is.null"})
+    start, end = datetime.fromisoformat(start_iso), datetime.fromisoformat(end_iso)
+    for series in await all_rows(user, "events", {**params, "recurrence": "not.is.null"}):
+        rows.extend(expand(series, start, end))
+    return rows
 
 
 async def get_store_event(user: AuthUser, event_id: str) -> dict:
@@ -187,6 +290,22 @@ async def get_store_event(user: AuthUser, event_id: str) -> dict:
     if not rows:
         raise HTTPException(status_code=404, detail="That event is gone.")
     return rows[0]
+
+
+async def split_occurrence(user: AuthUser, series: dict, moment: datetime, changes: dict, actor: str = "user") -> tuple[dict, dict]:
+    """Change one meeting of a repeating Cal event: skip it in the series and
+    keep it as an event of its own. One Undo puts both back."""
+    line = skip_line(moment)
+    await rest(user, "PATCH", "events", params={"id": f'eq.{series["id"]}', "user_id": f"eq.{user.id}"},
+               payload={"recurrence": [*(series.get("recurrence") or []), line]})
+    length = datetime.fromisoformat(series["ends_at"]) - datetime.fromisoformat(series["starts_at"])
+    values = {k: series.get(k) for k in ("calendar_id", "title", "description", "location", "all_day", "timezone", "origin", "origin_note")}
+    values.update({"starts_at": moment.isoformat(), "ends_at": (moment + length).isoformat(), **changes})
+    rows = await rest(user, "POST", "events", prefer="return=representation", payload={**values, "user_id": user.id})
+    event = rows[0]
+    action = await log_action(user, actor, "create", "event", event["id"], f'Changed "{event["title"]}"',
+                              after={**event, "series": {"id": series["id"], "line": line}})
+    return event, action
 
 
 async def create_store_event(user: AuthUser, values: dict, actor: str = "user") -> tuple[dict, dict]:
@@ -197,12 +316,10 @@ async def create_store_event(user: AuthUser, values: dict, actor: str = "user") 
     return event, action
 
 
-async def link_google_copy(user: AuthUser, event_id: str, action_id: str, google_event_id: str, ref: dict):
-    """Mark a Cal event as mirrored on Google, and let its Undo remove both."""
-    rows = await rest(user, "PATCH", "events", prefer="return=representation",
-                      params={"id": f"eq.{event_id}", "user_id": f"eq.{user.id}"}, payload={"external_id": google_event_id})
-    await rest(user, "PATCH", "action_log", params={"id": f"eq.{action_id}"},
-               payload={"after": {**rows[0], "google": ref}})
+async def link_google_copy(user: AuthUser, event: dict, action_id: str, ref: dict):
+    """Let the Undo of a new event remove its Google copy too."""
+    await rest(user, "PATCH", "action_log", params={"id": f"eq.{action_id}", "user_id": f"eq.{user.id}"},
+               payload={"after": {**event, "google": ref}})
 
 
 async def update_store_event(user: AuthUser, event_id: str, changes: dict, actor: str = "user") -> tuple[dict, dict]:
@@ -254,9 +371,29 @@ async def resolve_inbox_item(user: AuthUser, item_id: str, status: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# What Dado knows
+# ---------------------------------------------------------------------------
+
+def fact_id(fact: str) -> str:
+    return hashlib.sha256(fact.encode()).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------------------
 # Push tokens
 # ---------------------------------------------------------------------------
 
 async def save_push_token(user: AuthUser, token: str, platform: str):
+    # A phone belongs to whoever signed in last. Row security hides another
+    # person's row, so clearing it takes the backend key.
+    await admin_rest("DELETE", "push_tokens", params={"token": f"eq.{token}", "user_id": f"neq.{user.id}"})
     await rest(user, "POST", "push_tokens", params={"on_conflict": "token"},
                prefer="resolution=merge-duplicates", payload={"user_id": user.id, "token": token, "platform": platform})
+
+
+async def delete_push_token(user: AuthUser, token: str):
+    await rest(user, "DELETE", "push_tokens", params={"token": f"eq.{token}", "user_id": f"eq.{user.id}"})
+
+
+async def forget_push_token(token: str):
+    """Expo says this phone no longer has Cal."""
+    await admin_rest("DELETE", "push_tokens", params={"token": f"eq.{token}"})

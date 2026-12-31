@@ -21,6 +21,9 @@ class AuthUser:
     id: str
     email: str
     token: str
+    # True for background work (a push notice from Google), which has no session
+    # to borrow. Those calls use the backend key, so every query must filter by user.
+    service: bool = False
 
 
 def _configured() -> None:
@@ -47,6 +50,8 @@ async def current_user(authorization: str | None = Header(default=None)) -> Auth
 
 async def rest(user: AuthUser, method: str, table: str, *, params=None, payload=None, prefer=None):
     """Call Supabase Data API as the user so RLS policies always apply."""
+    if user.service:
+        return await admin_rest(method, table, params=params, payload=payload, prefer=prefer)
     headers = {
         "apikey": SUPABASE_PUBLISHABLE_KEY,
         "Authorization": f"Bearer {user.token}",

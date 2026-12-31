@@ -1,6 +1,7 @@
 export type Source =
   | { type: 'google'; accountId: string; accountLabel: string; calendarId: string; calendarName: string; writable: boolean }
-  | { type: 'cal'; calendarId: string; writable: true };
+  | { type: 'cal'; calendarId: string; writable: true }
+  | { type: 'device'; calendarId: string; calendarName: string; writable: false; accountId?: string };
 
 export type EventItem = {
   id: string;
@@ -11,6 +12,7 @@ export type EventItem = {
   start: string;
   end: string;
   allDay: boolean;
+  repeats?: boolean;
   timezone: string;
   color: string;
   origin: string;
@@ -29,6 +31,16 @@ export type TaskItem = {
   committed: boolean;
   blocked: boolean;
   origin: string;
+};
+
+/** What a to-do change did: Undo ids, and any time blocked, freed or waiting for a yes. */
+export type TaskResult = {
+  task: TaskItem;
+  action_ids: string[];
+  blocks: { start: string; end: string }[];
+  freed: number;
+  note: string | null;
+  ask: { id: string; title: string; body: string; can_block: boolean } | null;
 };
 
 export type AgendaItem = EventItem | TaskItem;
@@ -122,6 +134,8 @@ export type Home = {
 
 export type Profile = {
   display_name: string;
+  onboarded?: boolean;
+  facts?: string[];
   dado_voice: 'cheerful' | 'calm' | 'sleepy';
   reminders: boolean;
   quiet_start: string;
