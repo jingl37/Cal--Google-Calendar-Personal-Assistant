@@ -115,13 +115,13 @@ export async function signInWithApple(): Promise<SignInResult> {
 
 export type FieldError = { field: 'name' | 'email' | 'password'; message: string };
 
-/** Sign in with an email and password. Problems come back on the field they belong to. */
+/** Sign in with an email and password. Problems come back with the field they belong to. */
 export async function signInWithPassword(email: string, password: string): Promise<SignInResult | FieldError> {
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
   return error ? fieldError(error.message) : { ok: true };
 }
 
-/** Create an account. If Supabase wants the email confirmed first, say so on the email field. */
+/** Create an account. If Supabase wants the email confirmed first, say so. */
 export async function createAccount(name: string, email: string, password: string): Promise<SignInResult | FieldError> {
   const { data, error } = await supabase.auth.signUp({
     email: email.trim().toLowerCase(),
@@ -129,16 +129,16 @@ export async function createAccount(name: string, email: string, password: strin
     options: { data: { full_name: name.trim() } },
   });
   if (error) return fieldError(error.message);
-  if (!data.session) return { field: 'email', message: 'Confirm it from your inbox' };
+  if (!data.session) return { field: 'email', message: 'Confirm your email from your inbox, then sign in' };
   return { ok: true };
 }
 
 function fieldError(message: string): FieldError | SignInResult {
-  if (/invalid login|invalid credentials/i.test(message)) return { field: 'password', message: 'Wrong email or password' };
-  if (/not confirmed/i.test(message)) return { field: 'email', message: 'Confirm it from your inbox' };
-  if (/already registered|already exists/i.test(message)) return { field: 'email', message: 'Already has an account' };
-  if (/password/i.test(message) && /least|short|weak|characters/i.test(message)) return { field: 'password', message: 'Use 6 or more characters' };
-  if (/email/i.test(message) && /invalid|valid/i.test(message)) return { field: 'email', message: 'Check your email' };
+  if (/invalid login|invalid credentials/i.test(message)) return { ok: false, message: 'Wrong email or password' };
+  if (/not confirmed/i.test(message)) return { field: 'email', message: 'Confirm your email from your inbox, then sign in' };
+  if (/already registered|already exists/i.test(message)) return { field: 'email', message: 'That email already has an account' };
+  if (/password/i.test(message) && /least|short|weak|characters/i.test(message)) return { field: 'password', message: 'Use a password with 6 or more characters' };
+  if (/email/i.test(message) && /invalid|valid/i.test(message)) return { field: 'email', message: 'Check your email address' };
   if (/rate|security purposes|too many/i.test(message)) return { field: 'password', message: 'Wait a minute, then try again' };
   return { ok: false, message };
 }
