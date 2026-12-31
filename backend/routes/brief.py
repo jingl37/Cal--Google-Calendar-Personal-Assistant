@@ -6,53 +6,15 @@ from fastapi import APIRouter, Depends
 
 import proactive
 import store
+from alerts import raise_alerts
 from config import DEFAULT_TIMEZONE
 from calendar_assist import CURRENT_ACCOUNTS
 from deps import any_calendar_user
 from routes.common import zone_for
 from routes.events import agenda_items
-from supabase_store import AuthUser, get_profile, rest
+from supabase_store import AuthUser, get_profile
 
 router = APIRouter()
-
-
-async def _known_keys(user: AuthUser) -> set[str]:
-    rows = await rest(user, "GET", "inbox_items", params={
-        "user_id": f"eq.{user.id}", "select": "payload", "kind": "in.(deadline_risk,conflict)",
-    }) or []
-    return {(row.get("payload") or {}).get("key") for row in rows}
-
-
-async def raise_alerts(user: AuthUser, brief: dict, timezone: str) -> list[dict]:
-    """Turn instant-alert findings into Inbox cards, once each."""
-    seen = await _known_keys(user)
-    created = []
-    for risk in brief["deadlines_at_risk"]:
-        task = risk["task"]
-        key = f"risk:{task['id']}:{task['due_at']}"
-        if key in seen:
-            continue
-        block = risk["proposed_block"]
-        when = datetime.fromisoformat(block["start"]).strftime("%a %-I:%M %p") if block else None
-        created.append(await store.create_inbox_item(
-            user, "deadline_risk",
-            title=f'"{task["title"]}" is due soon',
-            body=f"No time is blocked for it yet. Block {when}?" if when else "No free time is left before it's due.",
-            payload={"key": key, "task_id": task["id"], "proposed_block": block, "timezone": timezone},
-            task_id=task["id"],
-        ))
-    for conflict in brief["conflicts"]:
-        first, second = conflict["first"], conflict["second"]
-        key = f"conflict:{first['id']}:{second['id']}:{conflict['start']}"
-        if key in seen:
-            continue
-        created.append(await store.create_inbox_item(
-            user, "conflict",
-            title="You're double booked",
-            body=f'{first["title"]} and {second["title"]} overlap at {datetime.fromisoformat(conflict["start"]).strftime("%-I:%M %p")}.',
-            payload={"key": key, "first": first, "second": second},
-        ))
-    return created
 
 
 @router.get("/api/brief")
@@ -65,7 +27,7 @@ async def get_brief(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(a
     tasks = await store.list_tasks(user, status="open")
     profile = await get_profile(user)
     brief = proactive.build_brief(items, tasks, now, timezone, profile.get("display_name") or "")
-    new_alerts = await raise_alerts(user, brief, timezone)
+    new_alerts = await raise_alerts(user, brief["conflicts"], brief["deadlines_at_risk"], now, timezone)
     return {
         "greeting": brief["greeting"],
         "line": proactive.brief_line(brief),
@@ -93,7 +55,7 @@ async def get_home(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(an
     profile = await get_profile(user)
     name = profile.get("display_name") or ""
     brief = proactive.build_brief(items, open_tasks, now, timezone, name)
-    await raise_alerts(user, brief, timezone)
+    await raise_alerts(user, brief["conflicts"], brief["deadlines_at_risk"], now, timezone)
     moment = proactive.dado_moment(items, day_tasks, now, timezone, name,
                                    profile.get("quiet_start"), profile.get("quiet_end"))
     pending = await store.list_inbox(user)

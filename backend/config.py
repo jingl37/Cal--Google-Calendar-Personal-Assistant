@@ -26,3 +26,7 @@ TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY", "")
 # This backend's own https address. Set it on Render so Google can send change
 # notices; without it Cal still syncs whenever the app is open.
 PUBLIC_API_URL = os.getenv("PUBLIC_API_URL", "").rstrip("/")
+
+# Sends notifications while the app is closed. Turn this on in one always-on
+# server only: two servers would each send every alert.
+ALERTS_ENABLED = os.getenv("ALERTS_ENABLED", "").lower() in ("1", "true", "yes")

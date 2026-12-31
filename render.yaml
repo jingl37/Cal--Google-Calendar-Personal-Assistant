@@ -28,3 +28,6 @@ services:
       # This service's own https address, so Google can report changes right away.
       - key: PUBLIC_API_URL
         sync: false
+      # "true" sends alerts while the app is closed. Needs an instance that never sleeps.
+      - key: ALERTS_ENABLED
+        sync: false

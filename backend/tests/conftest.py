@@ -18,6 +18,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import accounts  # noqa: E402
+import alerts  # noqa: E402
 import calendar_assist  # noqa: E402
 import chatbot  # noqa: E402
 import store  # noqa: E402
@@ -34,10 +35,10 @@ USER = AuthUser(id="user-1", email="j@example.edu", token="jwt")
 def db(monkeypatch):
     fake = FakeSupabase()
     # Sync remembers things between requests; each test starts fresh and never waits.
-    for memory in (sync._locks, sync._synced_at, sync._own):
+    for memory in (sync._locks, sync._synced_at, sync._own, alerts._locks):
         memory.clear()
     monkeypatch.setattr(sync, "SYNC_EVERY", 0)
-    for module in (supabase_store, accounts, store, sync, accounts_routes, brief_routes, device_calendar, google_push):
+    for module in (supabase_store, accounts, store, sync, accounts_routes, brief_routes, device_calendar, google_push, alerts):
         if hasattr(module, "rest"):
             monkeypatch.setattr(module, "rest", fake.rest)
         if hasattr(module, "admin_rest"):

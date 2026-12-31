@@ -16,7 +16,7 @@ from googleapiclient.errors import HttpError
 from starlette.concurrency import run_in_threadpool
 
 from calendar_assist import get_calendar_service, restore_event
-from supabase_store import AuthUser, rest
+from supabase_store import AuthUser, admin_rest, rest
 
 TASK_FIELDS = ("title", "notes", "due_at", "estimate_minutes", "status", "committed", "remind_at",
                "completed_at", "rolled_over_count", "origin", "origin_note", "block_event_id")
@@ -371,5 +371,17 @@ def fact_id(fact: str) -> str:
 # ---------------------------------------------------------------------------
 
 async def save_push_token(user: AuthUser, token: str, platform: str):
+    # A phone belongs to whoever signed in last. Row security hides another
+    # person's row, so clearing it takes the backend key.
+    await admin_rest("DELETE", "push_tokens", params={"token": f"eq.{token}", "user_id": f"neq.{user.id}"})
     await rest(user, "POST", "push_tokens", params={"on_conflict": "token"},
                prefer="resolution=merge-duplicates", payload={"user_id": user.id, "token": token, "platform": platform})
+
+
+async def delete_push_token(user: AuthUser, token: str):
+    await rest(user, "DELETE", "push_tokens", params={"token": f"eq.{token}", "user_id": f"eq.{user.id}"})
+
+
+async def forget_push_token(token: str):
+    """Expo says this phone no longer has Cal."""
+    await admin_rest("DELETE", "push_tokens", params={"token": f"eq.{token}"})

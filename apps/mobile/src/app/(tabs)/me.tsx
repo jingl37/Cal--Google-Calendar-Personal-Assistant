@@ -7,10 +7,10 @@ import { AppleMark, GoogleMark, Icon, type IconName } from '@/components/icons';
 import { Card, Confirm, Notice, Screen, Sheet, SheetRow, Tap, Toggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { connectDeviceCalendars, deviceCalendarsSupported, disconnectDeviceCalendars, sendDeviceEvents, useDeviceCalendars } from '@/lib/device-calendar';
-import { askForNotifications, syncReminders } from '@/lib/notify';
+import { askForNotifications, forgetDevice, registerDevice, syncReminders } from '@/lib/notify';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
-import type { Account, AccountsPayload, Profile } from '@/lib/types';
+import type { Account, AccountsPayload, Profile, TaskItem } from '@/lib/types';
 import { palette, space, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { useGoogleConnect } from '@/lib/use-google-connect';
@@ -135,7 +135,10 @@ export default function MeScreen() {
             if (on && Platform.OS !== 'web' && !(await askForNotifications())) {
               setProblem('Reminders are on, but notifications are off for Cal. Turn them on in Settings.');
             }
-            if (p) syncReminders({ ...p, reminders: on }, []).catch(() => {});
+            if (!p) return;
+            await registerDevice();
+            const tasks = await api<{ tasks: TaskItem[] }>('/api/tasks').then((r) => r.tasks).catch(() => []);
+            syncReminders({ ...p, reminders: on }, tasks).catch(() => {});
           }} />
         </Row>
         <Row icon="moon" label="Quiet hours" onPress={() => setSheet('quiet')}>
@@ -237,7 +240,7 @@ export default function MeScreen() {
         </ScrollView>
       </Sheet>
       <Confirm visible={confirm === 'signout'} title="Log out of Cal?" body="Your calendars and to-dos stay saved for next time."
-        confirmLabel="Log out" cancelLabel="Stay" onConfirm={() => { setConfirm(null); supabase.auth.signOut(); }} onCancel={() => setConfirm(null)} />
+        confirmLabel="Log out" cancelLabel="Stay" onConfirm={() => { setConfirm(null); forgetDevice().finally(() => supabase.auth.signOut()); }} onCancel={() => setConfirm(null)} />
       <Confirm visible={!!confirm && confirm !== 'signout'} title={`Remove ${confirm && confirm !== 'signout' ? confirm.account_email : ''}?`}
         body="Cal stops reading this account. Nothing is deleted from Google."
         confirmLabel="Remove account" onConfirm={() => { if (confirm && confirm !== 'signout') changeAccounts(`/api/accounts/${confirm.id}`, 'DELETE'); setConfirm(null); }}

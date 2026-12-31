@@ -133,7 +133,8 @@ def build_brief(items: list[dict], tasks: list[dict], now: datetime, timezone: s
                  and _parse(task["due_at"], zone) < day_end]
     hour = local.hour
     greeting = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
-    next_event = upcoming[0][2] if upcoming else None
+    # Stored times are in UTC; the brief speaks in local time.
+    next_event = {**upcoming[0][2], "start": upcoming[0][0].isoformat()} if upcoming else None
     return {
         "greeting": f"{greeting}{', ' + name if name else ''}!",
         "event_count": len(today_events),
@@ -174,7 +175,7 @@ WIND_DOWN = timedelta(hours=1)
 NEW_DAY = timedelta(hours=2)
 
 
-def _clock(text: str | None, fallback: time) -> time:
+def clock_time(text: str | None, fallback: time) -> time:
     if not text:
         return fallback
     hours, minutes = str(text).split(":")[:2]
@@ -186,6 +187,11 @@ def in_quiet_hours(local: datetime, quiet_start: time, quiet_end: time) -> bool:
     if quiet_start <= quiet_end:
         return quiet_start <= now < quiet_end
     return now >= quiet_start or now < quiet_end
+
+
+def quiet_now(profile: dict, now: datetime, timezone: str) -> bool:
+    return in_quiet_hours(now.astimezone(ZoneInfo(timezone)), clock_time(profile.get("quiet_start"), time(21, 0)),
+                          clock_time(profile.get("quiet_end"), time(8, 0)))
 
 
 def clock_label(moment: datetime) -> str:
@@ -203,7 +209,7 @@ def dado_moment(items: list[dict], tasks: list[dict], now: datetime, timezone: s
     """
     zone = ZoneInfo(timezone)
     local = now.astimezone(zone)
-    start_quiet, end_quiet = _clock(quiet_start, time(21, 0)), _clock(quiet_end, time(8, 0))
+    start_quiet, end_quiet = clock_time(quiet_start, time(21, 0)), clock_time(quiet_end, time(8, 0))
     day_start = local.replace(hour=0, minute=0, second=0, microsecond=0)
     day_end = day_start + timedelta(days=1)
     events = [entry for entry in timed(items, zone) if entry[0] < day_end and entry[1] > day_start]

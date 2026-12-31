@@ -49,6 +49,8 @@ const config: ExpoConfig = {
     'expo-notifications',
     ['expo-splash-screen', { backgroundColor: '#F0E8D2', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],
+  // Push notifications need an Expo project id (`npx eas-cli@latest init` makes one).
+  extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } },
   experiments: { typedRoutes: true, reactCompiler: true },
 };
 

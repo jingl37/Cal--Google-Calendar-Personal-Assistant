@@ -30,8 +30,8 @@ function useAppChores() {
           }
         }
         const { tasks } = await api<{ tasks: TaskItem[] }>('/api/tasks');
-        await syncReminders(profile, tasks);
         await registerDevice();
+        await syncReminders(profile, tasks);
         await sendDeviceEvents();
       } catch {
         // Offline or signed out: try again next time the app opens.

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
@@ -5,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { api } from './api';
+import { deviceTimeZone } from './time';
 import type { Profile, TaskItem } from './types';
 
 const TAG = 'cal';
@@ -30,16 +32,39 @@ export async function askForNotifications(): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
-/** Give the server this phone's push token. Expo Go can't always get one; that's fine. */
+const TOKEN_KEY = 'cal.pushToken';
+// True once the server says it sends the morning brief, with the real day in it.
+let serverSendsBrief = false;
+
+/** Give the server this phone's push token. Expo Go can't get one; that's fine. */
 export async function registerDevice() {
+  serverSendsBrief = false;
   if (!supported || !(await notificationsAllowed())) return;
   try {
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!projectId) return;
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await api('/api/devices', { method: 'POST', body: { token: data, platform: Platform.OS } });
+    const reply = await api<{ alerts?: boolean }>('/api/devices', {
+      method: 'POST', body: { token: data, platform: Platform.OS, timezone: deviceTimeZone() },
+    });
+    await AsyncStorage.setItem(TOKEN_KEY, data);
+    serverSendsBrief = !!reply.alerts;
   } catch {
     // No push token in this build: local reminders still work.
+  }
+}
+
+/** Before logging out: stop this account's alerts and reminders on this phone. */
+export async function forgetDevice() {
+  if (!supported) return;
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    const token = await AsyncStorage.getItem(TOKEN_KEY);
+    if (!token) return;
+    await api('/api/devices', { method: 'DELETE', body: { token } });
+    await AsyncStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Offline: the next person to sign in on this phone takes the token over.
   }
 }
 
@@ -76,7 +101,7 @@ export async function syncReminders(profile: Profile, tasks: TaskItem[]) {
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(at / 60), minute: at % 60 },
   });
 
-  await daily(brief, 'Good morning!', 'Dado has your day ready.', '/');
+  if (!serverSendsBrief) await daily(brief, 'Good morning!', 'Dado has your day ready.', '/');
   await daily(checkIn, 'Did you finish?', 'Check off today\u2019s to-dos or move the rest to tomorrow.', '/todo');
 
   const now = Date.now();
@@ -98,6 +123,8 @@ export function useNotificationRouting() {
     if (!supported) return;
     const open = (response: Notifications.NotificationResponse | null) => {
       const url = response?.notification.request.content.data?.url;
+      // Handled once, or it would open again the next time these tabs load.
+      if (response) Notifications.clearLastNotificationResponse();
       if (typeof url === 'string') router.navigate(url as never);
     };
     Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
