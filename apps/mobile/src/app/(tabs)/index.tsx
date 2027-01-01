@@ -38,6 +38,8 @@ export default function HomeScreen() {
   const stageWidth = wide ? Math.min(width - side.width - side.balance, 760) : width;
   const size = wide ? Math.min(380, height * 0.48) : Math.min(350, width - 40, height * 0.42);
   const data = home.data;
+  // Two pills share one row: on a phone they need the room.
+  const tight = !wide && !!data && data.alerts > 0 && styles.pillTight;
 
   useFocusEffect(useCallback(() => {
     const id = setInterval(reload, REFRESH_MS);
@@ -87,20 +89,20 @@ export default function HomeScreen() {
         <View style={styles.footer}>
           {data && data.alerts > 0 && !reacting ? (
             <Drift delay={1200}>
-              <Tap onPress={() => router.push('/inbox')} label={`${data.alerts} things need you`} style={[styles.pill, { backgroundColor: palette.lime }]}>
+              <Tap onPress={() => router.push('/inbox')} label={`${data.alerts} things need you`} style={[styles.pill, { backgroundColor: palette.lime }, tight]}>
                 <Text style={styles.pillText}>{data.alerts === 1 ? '1 thing needs you' : `${data.alerts} things need you`}</Text>
               </Tap>
             </Drift>
-          ) : <View />}
+          ) : null}
           {!reacting && (
             <Drift delay={400} style={{ flexShrink: 1 }}>
-              <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={[styles.pill, listening && { maxWidth: stageWidth - 60 }]}>
+              <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={[styles.pill, tight, listening && { maxWidth: stageWidth - 60 }]}>
                 <Text style={styles.pillText} numberOfLines={2}>
                   {listening ? (voice.state === 'thinking' ? 'Got it\u2026' : voice.heard || 'I\u2019m listening\u2026')
                     : voice.error ?? (home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me, or hold to talk')}
                 </Text>
-                <View style={[styles.dot, { left: 4, top: -8, width: 18, height: 18 }]} />
-                <View style={[styles.dot, { left: -10, top: -20, width: 10, height: 10 }]} />
+                <View style={[styles.dot, { left: '50%', marginLeft: -9, top: -9, width: 18, height: 18 }]} />
+                <View style={[styles.dot, { left: '50%', marginLeft: 1, top: -24, width: 10, height: 10 }]} />
               </Tap>
             </Drift>
           )}
@@ -154,7 +156,9 @@ const styles = StyleSheet.create({
   bubble: { backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, ...shadow.float },
   bubbleText: { ...type.strong, fontWeight: '700', fontSize: 15, lineHeight: 19, color: palette.text, textAlign: 'center' },
   dot: { position: 'absolute', borderRadius: 18, backgroundColor: palette.surface },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 22, paddingHorizontal: 26, marginTop: 8 },
+  // Centered under Dado.
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, paddingHorizontal: 20, marginTop: 30 },
   pill: { height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', ...shadow.float },
+  pillTight: { paddingHorizontal: 15 },
   pillText: { ...type.strong, fontWeight: '700', fontSize: 17, color: palette.text },
 });
