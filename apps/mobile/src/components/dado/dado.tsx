@@ -243,7 +243,7 @@ export function Dado({ size, mood = null, reacting = false, style }: {
 }
 
 /** A day of the month lying on Dado's page, tilted and bent along with it. */
-function PageNumber({ day, yesterday = false, place, old, scale, ox, oy }: {
+export function PageNumber({ day, yesterday = false, place, old, scale, ox, oy }: {
   day: number; yesterday?: boolean; place: SharedValue<Place>; old: SharedValue<boolean>; scale: number; ox: number; oy: number;
 }) {
   const w = NUMBER.width * scale;

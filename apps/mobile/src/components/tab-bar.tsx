@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BarDado } from '@/components/dado/bar-dado';
 import { Dado } from '@/components/dado/dado';
 import { Icon, type IconName } from '@/components/icons';
 import { Tap } from '@/components/ui';
@@ -12,8 +13,10 @@ import { openChat } from '@/lib/open-chat';
 import { SIDEBAR_WIDTH, useSidebar } from '@/lib/sidebar';
 import { palette, shadow, type } from '@/lib/theme';
 
+const BAR_HEIGHT = 68;
+
 const TABS: Record<string, { label: string; icon: IconName }> = {
-  index: { label: 'Chat', icon: 'chat' },
+  index: { label: 'Home', icon: 'home' },
   todo: { label: 'To-do', icon: 'todo' },
   calendar: { label: 'Calendar', icon: 'calendar' },
   me: { label: 'Me', icon: 'me' },
@@ -34,7 +37,7 @@ export function useTalkToDado() {
   return { reacting, talk };
 }
 
-/** The floating pill tab bar from the design, plus Dado in the corner. */
+/** The floating pill tab bar from the design, with Dado dancing on it. */
 export function TabBar(props: BottomTabBarProps) {
   const { wide } = useLayout();
   if (!wide) return <PillBar {...props} />;
@@ -92,18 +95,12 @@ export function SideBar({ current, onPick, inChat = false }: { current: string; 
 function PillBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { reacting, talk } = useTalkToDado();
-  const current = state.routes[state.index]?.name;
+  const current = state.routes[state.index]?.name ?? 'index';
+  const bottom = Math.max(insets.bottom, 12) + 8;
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {/* Not on Me: Dado would sit on top of the switches there. */}
-      {current !== 'index' && current !== 'me' && (
-        <Tap onPress={() => talk()} label="Talk to Dado" hint="Opens the chat"
-          style={[styles.corner, { bottom: insets.bottom + 100 }]}>
-          <Dado size={64} mood="screen" reacting={reacting} />
-        </Tap>
-      )}
-      <View accessibilityRole="tablist" style={[styles.bar, { bottom: Math.max(insets.bottom, 12) + 8 }]}>
+      <View accessibilityRole="tablist" style={[styles.bar, { bottom }]}>
         {state.routes.map((route, index) => {
           const tab = TABS[route.name];
           if (!tab) return null;
@@ -122,18 +119,18 @@ function PillBar({ state, navigateToTab }: BottomTabBarProps) {
           );
         })}
       </View>
+      <BarDado tab={current} away={current === 'index'} reacting={reacting} bottom={bottom + BAR_HEIGHT} onPress={() => talk()} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    position: 'absolute', left: 16, right: 16, height: 68, borderRadius: 34, padding: 6,
+    position: 'absolute', left: 16, right: 16, height: BAR_HEIGHT, borderRadius: 34, padding: 6,
     backgroundColor: palette.surface, flexDirection: 'row', gap: 2, ...shadow.float,
   },
   tab: { flex: 1, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 2 },
   label: { fontSize: 12 },
-  corner: { position: 'absolute', right: 22, width: 64, height: 64 },
   side: { width: SIDEBAR_WIDTH, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, backgroundColor: palette.surface, borderRightWidth: 1, borderRightColor: palette.line },
   closed: { alignItems: 'center', paddingTop: 12, backgroundColor: palette.background },
   toggle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

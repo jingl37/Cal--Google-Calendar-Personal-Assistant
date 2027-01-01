@@ -203,7 +203,7 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, flexDirection: 'row', backgroundColor: palette.background }}>
-      {wide ? <SideBar inChat current="index" onPick={(name) => {
+      {wide ? <SideBar inChat current="chat" onPick={(name) => {
         leaveFor(name === 'index' ? '/' : `/${name as 'todo' | 'calendar' | 'me'}`);
       }} /> : null}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}

@@ -88,7 +88,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       <Animated.View
         pointerEvents={current ? 'auto' : 'none'}
         accessibilityLiveRegion="polite"
-        style={[styles.toast, { bottom: wide ? 32 : insets.bottom + 108 }, wide && { left: undefined, right: 32, width: 440 }, { transform: [{ translateY: y }], opacity: current ? 1 : 0 }]}>
+        style={[styles.toast, { bottom: wide ? 32 : insets.bottom + 180 }, wide && { left: undefined, right: 32, width: 440 }, { transform: [{ translateY: y }], opacity: current ? 1 : 0 }]}>
         <Text style={[type.strong, styles.message]} numberOfLines={2}>
           {status === 'failed' ? "Couldn't undo that. Try again." : current?.message}
         </Text>

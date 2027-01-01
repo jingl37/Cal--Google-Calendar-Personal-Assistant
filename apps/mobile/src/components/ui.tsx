@@ -9,7 +9,8 @@ import { haptic } from '@/lib/haptics';
 import { useLayout, VP } from '@/lib/layout';
 import { palette, radius, shadow, space, type } from '@/lib/theme';
 
-export const TAB_BAR_SPACE = 120;
+/** Room for the tab bar and Dado standing on it. */
+export const TAB_BAR_SPACE = 160;
 
 /** A tab screen: cream background, big title, room for the floating tab bar. */
 export function Screen({ title, right, children, refreshControl, scroll = true, column }: {
