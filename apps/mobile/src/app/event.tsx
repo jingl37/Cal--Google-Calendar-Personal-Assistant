@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { Icon } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, RoundButton, Toggle } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
 import { api, ApiError, query } from '@/lib/api';
+import { goBack } from '@/lib/go-back';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
 import { addDays, atMinutes, dayOf, deviceTimeZone, formatDay, formatTime, fromIsoDate, isoDate, localIso, parseTime } from '@/lib/time';
@@ -112,7 +113,7 @@ export default function EventScreen() {
       }
       haptic.success();
       brain.play(['happy', 1400]);
-      router.back();
+      goBack('/calendar');
       toast({ message: editing ? `Saved "${body.title}"` : `Added "${body.title}"`, actionIds: result.action_ids });
     } catch (caught) {
       haptic.warn();
@@ -129,7 +130,7 @@ export default function EventScreen() {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={styles.header}>
-          <RoundButton label="Close" onPress={() => router.back()} size={48}><Icon name="close" size={24} /></RoundButton>
+          <RoundButton label="Close" onPress={() => goBack('/calendar')} size={48}><Icon name="close" size={24} /></RoundButton>
           <Text accessibilityRole="header" style={[type.heading, styles.heading]}>{editing ? 'Edit event' : 'New event'}</Text>
           <View style={{ width: 48 }} />
         </View>

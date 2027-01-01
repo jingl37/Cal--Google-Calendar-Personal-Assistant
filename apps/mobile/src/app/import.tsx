@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +8,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, RoundButton, Sheet, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { appendFile, canTakePhotos, pickAttachment, type Picked, type PickFrom } from '@/lib/attach';
+import { goBack, leaveFor } from '@/lib/go-back';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
 import { deviceTimeZone, fromIsoDate } from '@/lib/time';
@@ -170,7 +170,7 @@ export default function ImportScreen() {
 
   async function cancel() {
     if (draft) api(`/api/schedule/${draft.conversation_id}`, { method: 'DELETE' }).catch(() => {});
-    router.back();
+    goBack('/calendar');
   }
 
   const body = [styles.body, wide && { maxWidth: 720 }];
@@ -287,7 +287,7 @@ export default function ImportScreen() {
       )}
       {stage === 'done' && (
         <View style={[styles.footer, wide && { maxWidth: 720, width: '100%', alignSelf: 'center' }]}>
-          <Button label="See my week" onPress={() => { router.back(); router.navigate('/calendar'); }} />
+          <Button label="See my week" onPress={() => leaveFor('/calendar')} />
         </View>
       )}
 

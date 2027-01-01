@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +13,7 @@ import { TypingDots } from '@/components/typing-dots';
 import { Button, Notice, RoundButton, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { appendFile, canTakePhotos, pickAttachment, type Picked, type PickFrom } from '@/lib/attach';
+import { goBack, leaveFor } from '@/lib/go-back';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
 import { chatOpening, usedChatOpening } from '@/lib/open-chat';
@@ -203,15 +203,14 @@ export default function ChatScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, flexDirection: 'row', backgroundColor: palette.background }}>
       {wide ? <SideBar inChat current="index" onPick={(name) => {
-        if (router.canGoBack()) router.back();
-        router.navigate(name === 'index' ? '/' : `/${name as 'todo' | 'calendar' | 'me'}`);
+        leaveFor(name === 'index' ? '/' : `/${name as 'todo' | 'calendar' | 'me'}`);
       }} /> : null}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[{ flex: 1 }, wide && (side.open ? { paddingHorizontal: 24 } : { paddingRight: side.balance })]}>
         <View style={styles.header}>
           {/* As wide as Dado's corner, so the title sits in the middle. */}
           <View style={{ width: 68 }}>
-            <RoundButton label="Back to home" onPress={() => router.back()} size={48}>
+            <RoundButton label="Back to home" onPress={() => goBack('/')} size={48}>
               <Icon name="back" size={24} />
             </RoundButton>
           </View>
@@ -219,7 +218,7 @@ export default function ChatScreen() {
           <View style={{ width: 68, height: 48 }}>
             {/* The open sidebar already shows Dado. */}
             {wide && side.open ? null : (
-              <View style={{ position: 'absolute', right: -6, top: -18 }}>
+              <View style={{ position: 'absolute', right: -6, top: -12 }}>
                 <Dado size={80} />
               </View>
             )}
@@ -367,7 +366,7 @@ function ChangeCard({ card, undone, onUndo }: { card: ChatCard; undone: boolean;
           <Tap label={`Undo ${card.title}`} onPress={onUndo} style={[styles.cardButton, { backgroundColor: palette.background }]}>
             <Text style={[type.strong, { color: palette.text }]}>Undo</Text>
           </Tap>
-          <Tap label="See it" onPress={() => { router.back(); router.navigate(card.kind === 'task' ? '/todo' : '/calendar'); }}
+          <Tap label="See it" onPress={() => leaveFor(card.kind === 'task' ? '/todo' : '/calendar')}
             style={[styles.cardButton, { backgroundColor: palette.text }]}>
             <Text style={[type.strong, { color: palette.white }]}>{card.kind === 'task' ? 'See to-dos' : 'See calendar'}</Text>
           </Tap>

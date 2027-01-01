@@ -8,6 +8,7 @@ import { Dado } from '@/components/dado/dado';
 import { Icon } from '@/components/icons';
 import { Confirm, inputStyle, Notice, RoundButton, Tap } from '@/components/ui';
 import { api, ApiError, query } from '@/lib/api';
+import { goBack } from '@/lib/go-back';
 import { useLayout } from '@/lib/layout';
 import { deviceTimeZone } from '@/lib/time';
 import type { Profile } from '@/lib/types';
@@ -86,7 +87,7 @@ export default function MemoryScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
       <View style={styles.header}>
-        <RoundButton label="Back" onPress={() => router.back()} size={48}><Icon name="back" size={24} /></RoundButton>
+        <RoundButton label="Back" onPress={() => goBack('/me')} size={48}><Icon name="back" size={24} /></RoundButton>
         <Text accessibilityRole="header" style={[type.heading, { fontSize: 22, flex: 1, textAlign: 'center', color: palette.text }]}>What Dado knows</Text>
         <View style={{ width: 48 }} />
       </View>

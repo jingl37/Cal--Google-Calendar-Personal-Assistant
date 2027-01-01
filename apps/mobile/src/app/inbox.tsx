@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +6,7 @@ import { Dado } from '@/components/dado/dado';
 import { Icon } from '@/components/icons';
 import { Button, Card, Notice, RoundButton } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { goBack } from '@/lib/go-back';
 import { haptic } from '@/lib/haptics';
 import { dayOf, formatDay, formatTime, fromIsoDate } from '@/lib/time';
 import type { InboxItem } from '@/lib/types';
@@ -67,7 +67,7 @@ export default function InboxSheet() {
       <View style={styles.header}>
         {/* On a phone this is a sheet you swipe away. On the website it's a page. */}
         {WEB ? (
-          <RoundButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} size={48}>
+          <RoundButton label="Back" onPress={() => goBack('/me')} size={48}>
             <Icon name="back" size={24} />
           </RoundButton>
         ) : null}

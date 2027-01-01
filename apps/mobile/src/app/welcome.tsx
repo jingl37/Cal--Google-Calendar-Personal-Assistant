@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +9,7 @@ import { AppleMark, GoogleMark, Icon } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { connectDeviceCalendars, deviceCalendarsSupported, sendDeviceEvents, useDeviceCalendars } from '@/lib/device-calendar';
+import { goBack, leaveFor } from '@/lib/go-back';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
 import { askForNotifications } from '@/lib/notify';
@@ -119,7 +119,7 @@ export default function WelcomeScreen() {
   async function skipAll() {
     await AsyncStorage.setItem(WELCOMED_KEY, '1');
     api('/api/profile', { method: 'PUT', body: { onboarded: true, timezone: deviceTimeZone() } }).catch(() => {});
-    router.back();
+    goBack('/');
   }
 
   const connectedGoogle = accounts?.accounts.filter((a) => a.provider === 'google') ?? [];
@@ -247,8 +247,8 @@ export default function WelcomeScreen() {
             <>
               <Title text={`You're all set${name ? `, ${name.trim()}` : ''}!`} />
               <View style={{ gap: space.sm }}>
-                <Button label="Add my class schedule" onPress={() => { router.back(); router.push('/import'); }} />
-                <Button label="Go to Cal" kind="soft" onPress={() => router.back()} />
+                <Button label="Add my class schedule" onPress={() => leaveFor('/import')} />
+                <Button label="Go to Cal" kind="soft" onPress={() => goBack('/')} />
               </View>
             </>
           )}
