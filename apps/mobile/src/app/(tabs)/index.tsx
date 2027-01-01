@@ -55,14 +55,14 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: palette.background }}>
-      <View style={[styles.header, !wide && { paddingTop: 48 }]}>
+      <View style={[styles.header, !wide && { paddingTop: 17 }]}>
         <Text style={[type.body, { fontSize: 20, color: palette.textMuted }]}>
           {today.toLocaleDateString([], { weekday: 'long' })}
         </Text>
-        <Text accessibilityRole="header" style={[type.hero, { color: palette.text }]}>
+        <Text accessibilityRole="header" style={[type.hero, { color: palette.text }, !wide && { marginTop: 14 }]}>
           {today.toLocaleDateString([], { month: 'long', day: 'numeric' })}
         </Text>
-        {/* On a phone it sits above the date, clear of a long one such as September 30. */}
+        {/* On a phone it's level with the weekday, and a long date such as September 30 passes below it. */}
         <View style={[styles.mail, wide && { top: 20, right: 24 }]}>
           <RoundButton label="Waiting for you" onPress={() => router.push('/inbox')} size={wide ? 52 : 44}>
             <Icon name="mail" size={wide ? 24 : 22} />

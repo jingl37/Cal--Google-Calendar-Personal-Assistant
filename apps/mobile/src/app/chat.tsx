@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brain, type Pose } from '@/components/dado/brain';
@@ -48,6 +48,7 @@ export default function ChatScreen() {
   }]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [composerHeight, setComposerHeight] = useState(72);
   const [choosing, setChoosing] = useState(false);
   const [attached, setAttached] = useState<Picked | null>(null);
   const [attachProblem, setAttachProblem] = useState<string | null>(null);
@@ -207,116 +208,123 @@ export default function ChatScreen() {
       }} /> : null}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[{ flex: 1 }, wide && (side.open ? { paddingHorizontal: 24 } : { paddingRight: side.balance })]}>
-        <View style={styles.header}>
-          {/* As wide as Dado's corner, so the title sits in the middle. */}
-          <View style={{ width: 68 }}>
-            <RoundButton label="Back to home" onPress={() => goBack('/')} size={48}>
-              <Icon name="back" size={24} />
-            </RoundButton>
+        <View style={{ flex: 1 }}>
+          <View style={styles.header}>
+            {/* As wide as Dado's corner, so the title sits in the middle. */}
+            <View style={{ width: 68 }}>
+              <RoundButton label="Back to home" onPress={() => goBack('/')} size={48}>
+                <Icon name="back" size={24} />
+              </RoundButton>
+            </View>
+            <Text accessibilityRole="header" style={[type.heading, { fontSize: 24, flex: 1, textAlign: 'center', color: palette.text }]}>Dado</Text>
+            <View style={{ width: 68, height: 48 }}>
+              {/* The open sidebar already shows Dado. */}
+              {wide && side.open ? null : (
+                <View style={{ position: 'absolute', right: -6, top: -12 }}>
+                  <Dado size={80} />
+                </View>
+              )}
+            </View>
           </View>
-          <Text accessibilityRole="header" style={[type.heading, { fontSize: 24, flex: 1, textAlign: 'center', color: palette.text }]}>Dado</Text>
-          <View style={{ width: 68, height: 48 }}>
-            {/* The open sidebar already shows Dado. */}
-            {wide && side.open ? null : (
-              <View style={{ position: 'absolute', right: -6, top: -12 }}>
-                <Dado size={80} />
-              </View>
-            )}
-          </View>
-        </View>
 
-        <FlatList
-          inverted
-          data={shown}
-          keyExtractor={(m) => m.id}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 12 }}
-          ListHeaderComponent={busy ? <View style={[styles.bubble, styles.dado]}><TypingDots /></View> : undefined}
-          renderItem={({ item }) => item.role === 'card'
-            ? <ChangeCard card={item.card} undone={!!item.undone} onUndo={() => undoCard(item.id, item.card)} />
-            : item.role === 'plan'
-            ? <PlanCard plan={item.plan} answer={item.answer} onAnswer={(answer) => answerPlan(item.id, answer)} />
-            : item.role === 'idea'
-            ? <View style={{ gap: 12, alignItems: 'flex-start' }}>
-                <IdeaCard idea={item.idea} answer={item.answer} onAnswer={(answer) => answerPlan(item.id, answer)} />
-                {!busy && item.id === messages[messages.length - 1].id ? <Button label="Show me others" kind="soft" height={44} onPress={funIdeas} /> : null}
-              </View>
-            : (
-              <View style={{ gap: 6 }}>
-                {item.file ? <SentFile file={item.file} /> : null}
-                {item.text ? (
-                  <View style={[styles.bubble, item.role === 'you' ? styles.you : styles.dado]}>
-                    <Text selectable style={[styles.text, item.role === 'you' && { color: palette.white }]}>{item.text}</Text>
-                  </View>
-                ) : null}
-              </View>
-            )}
-        />
-
-        {messages.some((m) => m.role === 'you') ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }} style={{ flexGrow: 0 }}>
-          {CHIPS.map((chip) => (
-            <Tap key={chip} label={chip} onPress={() => (chip === FUN ? funIdeas() : send(chip))} disabled={busy} style={styles.chip}>
-              <Text style={[type.small, { color: palette.text }]}>{chip}</Text>
-            </Tap>
-          ))}
-        </ScrollView>}
-
-        <ListeningPill state={voice.state} heard={voice.heard} />
-        {voice.error ? (
-          <Tap label={voice.error} onPress={voice.clearError} style={styles.voiceError}>
-            <Text style={[type.small, { color: palette.text }]}>{voice.error}</Text>
-          </Tap>
-        ) : null}
-        {attachProblem ? (
-          <Tap label={attachProblem} onPress={() => setAttachProblem(null)} style={styles.voiceError}>
-            <Text style={[type.small, { color: palette.text }]}>{attachProblem}</Text>
-          </Tap>
-        ) : null}
-        {choosing ? (
-          <View accessibilityRole="menu" style={styles.menu}>
-            {canTakePhotos ? <MenuRow icon="camera" label="Take a picture" onPress={() => attach('camera')} /> : null}
-            <MenuRow icon="image" label="Photo album" onPress={() => attach('photos')} />
-            <MenuRow icon="file" label="Files" onPress={() => attach('files')} />
-          </View>
-        ) : null}
-        {attached ? (
-          <View style={styles.attached}>
-            {attached.mime.startsWith('image/')
-              ? <Image source={{ uri: attached.uri }} accessibilityLabel="Your photo" style={styles.thumb} contentFit="cover" />
-              : <View style={styles.thumb}><Icon name="file" /></View>}
-            <Text style={[type.small, { color: palette.text, flex: 1 }]} numberOfLines={1}>{attached.mime.startsWith('image/') ? 'Photo' : attached.name}</Text>
-            <Tap label="Remove it" onPress={() => setAttached(null)} style={styles.detach}><Icon name="close" size={18} /></Tap>
-          </View>
-        ) : null}
-        <View style={[styles.composer, Platform.OS === 'web' && { paddingBottom: wide ? 28 : 20 }]}>
-          <RoundButton label={choosing ? 'Close' : 'Add a photo or file'} onPress={() => setChoosing(!choosing)} size={52}>
-            <Icon name={choosing ? 'close' : 'plus'} size={24} weight={2.4} />
-          </RoundButton>
-          <TextInput
-            ref={input}
-            accessibilityLabel="Message Dado"
-            value={draft}
-            onChangeText={edit}
-            onFocus={() => watchCaret(draft.length)}
-            onBlur={() => brain.watch(null)}
-            onSubmitEditing={() => send(draft, attached)}
-            placeholder={attached ? 'Add a note (optional)' : 'Message Dado'}
-            placeholderTextColor={palette.textMuted}
-            returnKeyType="send"
-            // A pasted chat has several lines. Return still sends.
-            multiline
-            {...(Platform.OS === 'web' ? { blurOnSubmit: true } : { submitBehavior: 'submit' as const })}
-            style={[styles.input, Platform.OS === 'web' && { height: webHeight(draft) }]}
+          <FlatList
+            inverted
+            data={shown}
+            keyExtractor={(m) => m.id}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 12 }}
+            ListHeaderComponent={busy ? <View style={[styles.bubble, styles.dado]}><TypingDots /></View> : undefined}
+            renderItem={({ item }) => item.role === 'card'
+              ? <ChangeCard card={item.card} undone={!!item.undone} onUndo={() => undoCard(item.id, item.card)} />
+              : item.role === 'plan'
+              ? <PlanCard plan={item.plan} answer={item.answer} onAnswer={(answer) => answerPlan(item.id, answer)} />
+              : item.role === 'idea'
+              ? <View style={{ gap: 12, alignItems: 'flex-start' }}>
+                  <IdeaCard idea={item.idea} answer={item.answer} onAnswer={(answer) => answerPlan(item.id, answer)} />
+                  {!busy && item.id === messages[messages.length - 1].id ? <Button label="Show me others" kind="soft" height={44} onPress={funIdeas} /> : null}
+                </View>
+              : (
+                <View style={{ gap: 6 }}>
+                  {item.file ? <SentFile file={item.file} /> : null}
+                  {item.text ? (
+                    <View style={[styles.bubble, item.role === 'you' ? styles.you : styles.dado]}>
+                      <Text selectable style={[styles.text, item.role === 'you' && { color: palette.white }]}>{item.text}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              )}
           />
-          {draft.trim() || attached ? (
-            <RoundButton label="Send" onPress={() => send(draft, attached)} size={60} dark>
-              <Icon name="send" size={24} color={palette.white} weight={2.6} />
+
+          {messages.some((m) => m.role === 'you') ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }} style={{ flexGrow: 0 }}>
+            {CHIPS.map((chip) => (
+              <Tap key={chip} label={chip} onPress={() => (chip === FUN ? funIdeas() : send(chip))} disabled={busy} style={styles.chip}>
+                <Text style={[type.small, { color: palette.text }]}>{chip}</Text>
+              </Tap>
+            ))}
+          </ScrollView>}
+
+          <ListeningPill state={voice.state} heard={voice.heard} />
+          {voice.error ? (
+            <Tap label={voice.error} onPress={voice.clearError} style={styles.voiceError}>
+              <Text style={[type.small, { color: palette.text }]}>{voice.error}</Text>
+            </Tap>
+          ) : null}
+          {attachProblem ? (
+            <Tap label={attachProblem} onPress={() => setAttachProblem(null)} style={styles.voiceError}>
+              <Text style={[type.small, { color: palette.text }]}>{attachProblem}</Text>
+            </Tap>
+          ) : null}
+          {attached ? (
+            <View style={styles.attached}>
+              {attached.mime.startsWith('image/')
+                ? <Image source={{ uri: attached.uri }} accessibilityLabel="Your photo" style={styles.thumb} contentFit="cover" />
+                : <View style={styles.thumb}><Icon name="file" /></View>}
+              <Text style={[type.small, { color: palette.text, flex: 1 }]} numberOfLines={1}>{attached.mime.startsWith('image/') ? 'Photo' : attached.name}</Text>
+              <Tap label="Remove it" onPress={() => setAttached(null)} style={styles.detach}><Icon name="close" size={18} /></Tap>
+            </View>
+          ) : null}
+          <View onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)} style={[styles.composer, Platform.OS === 'web' && { paddingBottom: wide ? 28 : 20 }]}>
+            <RoundButton label={choosing ? 'Close' : 'Add a photo or file'} onPress={() => setChoosing(!choosing)} size={52}>
+              <Icon name={choosing ? 'close' : 'plus'} size={24} weight={2.4} />
             </RoundButton>
-          ) : (
-            <HoldToTalkButton state={voice.state} onStart={() => { brain.play(['ready', 0]); voice.start(); }}
-              onStop={() => { brain.rest(); voice.stop(); }} />
-          )}
+            <TextInput
+              ref={input}
+              accessibilityLabel="Message Dado"
+              value={draft}
+              onChangeText={edit}
+              onFocus={() => watchCaret(draft.length)}
+              onBlur={() => brain.watch(null)}
+              onSubmitEditing={() => send(draft, attached)}
+              placeholder={attached ? 'Add a note (optional)' : 'Message Dado'}
+              placeholderTextColor={palette.textMuted}
+              returnKeyType="send"
+              // A pasted chat has several lines. Return still sends.
+              multiline
+              {...(Platform.OS === 'web' ? { blurOnSubmit: true } : { submitBehavior: 'submit' as const })}
+              style={[styles.input, Platform.OS === 'web' && { height: webHeight(draft) }]}
+            />
+            {draft.trim() || attached ? (
+              <RoundButton label="Send" onPress={() => send(draft, attached)} size={60} dark>
+                <Icon name="send" size={24} color={palette.white} weight={2.6} />
+              </RoundButton>
+            ) : (
+              <HoldToTalkButton state={voice.state} onStart={() => { brain.play(['ready', 0]); voice.start(); }}
+                onStop={() => { brain.rest(); voice.stop(); }} />
+            )}
+          </View>
+
+          {/* On top of the chat, so nothing behind it moves. */}
+          {choosing ? (
+            <>
+              <Pressable onPress={() => setChoosing(false)} accessible={false} tabIndex={-1} style={[StyleSheet.absoluteFill, { bottom: composerHeight }]} />
+              <View accessibilityRole="menu" style={[styles.menu, { bottom: composerHeight + 8 }]}>
+                {canTakePhotos ? <MenuRow icon="camera" label="Take a picture" onPress={() => attach('camera')} /> : null}
+                <MenuRow icon="image" label="Photo album" onPress={() => attach('photos')} />
+                <MenuRow icon="file" label="Files" onPress={() => attach('files')} />
+              </View>
+            </>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -434,7 +442,7 @@ const styles = StyleSheet.create({
   dateTile: { width: 56, height: 60, borderRadius: 18, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center' },
   cardButton: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   voiceError: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 18, backgroundColor: palette.limeSoft },
-  menu: { alignSelf: 'flex-start', minWidth: 220, marginHorizontal: space.lg, marginBottom: 8, paddingVertical: 6, borderRadius: 24, backgroundColor: palette.surface, ...shadow.float },
+  menu: { position: 'absolute', left: space.lg, minWidth: 220, paddingVertical: 6, borderRadius: 24, backgroundColor: palette.surface, ...shadow.float },
   menuRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18 },
   attached: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: space.lg, marginBottom: 8, padding: 8, borderRadius: 22, backgroundColor: palette.surface },
   thumb: { width: 52, height: 52, borderRadius: 16, backgroundColor: palette.limeSoft, alignItems: 'center', justifyContent: 'center' },
