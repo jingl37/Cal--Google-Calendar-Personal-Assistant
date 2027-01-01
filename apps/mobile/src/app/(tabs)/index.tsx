@@ -35,7 +35,7 @@ export default function HomeScreen() {
   const listening = voice.state !== 'idle';
   const { reload } = home;
   const today = new Date();
-  const stageWidth = wide ? Math.min(width - side.width, 760) : width;
+  const stageWidth = wide ? Math.min(width - side.width - side.balance, 760) : width;
   const size = wide ? Math.min(380, height * 0.48) : Math.min(350, width - 40, height * 0.42);
   const data = home.data;
 

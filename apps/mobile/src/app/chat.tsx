@@ -206,11 +206,15 @@ export default function ChatScreen() {
         if (router.canGoBack()) router.back();
         router.navigate(name === 'index' ? '/' : `/${name as 'todo' | 'calendar' | 'me'}`);
       }} /> : null}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[{ flex: 1 }, wide && (side.open ? { paddingHorizontal: 24 } : { paddingRight: side.balance })]}>
         <View style={styles.header}>
-          <RoundButton label="Back to home" onPress={() => router.back()} size={48}>
-            <Icon name="back" size={24} />
-          </RoundButton>
+          {/* As wide as Dado's corner, so the title sits in the middle. */}
+          <View style={{ width: 68 }}>
+            <RoundButton label="Back to home" onPress={() => router.back()} size={48}>
+              <Icon name="back" size={24} />
+            </RoundButton>
+          </View>
           <Text accessibilityRole="header" style={[type.heading, { fontSize: 24, flex: 1, textAlign: 'center', color: palette.text }]}>Dado</Text>
           <View style={{ width: 68, height: 48 }}>
             {/* The open sidebar already shows Dado. */}

@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { sendDeviceEvents } from '@/lib/device-calendar';
 import { useLayout } from '@/lib/layout';
 import { registerDevice, syncReminders, useNotificationRouting } from '@/lib/notify';
+import { useSidebar } from '@/lib/sidebar';
 import { palette } from '@/lib/theme';
 import type { Profile, TaskItem } from '@/lib/types';
 
@@ -45,12 +46,13 @@ function useAppChores() {
 
 export default function TabsLayout() {
   const { wide } = useLayout();
+  const { balance } = useSidebar();
   useAppChores();
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
-        headerShown: false, sceneStyle: { backgroundColor: palette.background }, animation: wide ? 'fade' : 'shift',
+        headerShown: false, sceneStyle: { backgroundColor: palette.background, paddingRight: wide ? balance : 0 }, animation: wide ? 'fade' : 'shift',
         tabBarPosition: wide ? 'left' : 'bottom',
       }}>
       <Tabs.Screen name="index" />

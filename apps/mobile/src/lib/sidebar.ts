@@ -28,5 +28,6 @@ function subscribe(listener: () => void) {
 
 export function useSidebar() {
   const isOpen = useSyncExternalStore(subscribe, () => open, () => true);
-  return { open: isOpen, width: isOpen ? SIDEBAR_WIDTH : SIDEBAR_CLOSED, setOpen };
+  // Closed, the other side gets the same strip so the page stays in the middle of the window.
+  return { open: isOpen, width: isOpen ? SIDEBAR_WIDTH : SIDEBAR_CLOSED, balance: isOpen ? 0 : SIDEBAR_CLOSED, setOpen };
 }
