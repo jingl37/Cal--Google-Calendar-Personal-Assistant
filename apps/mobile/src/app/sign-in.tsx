@@ -91,7 +91,7 @@ export default function SignInScreen() {
 
   function away() {
     clearTimeout(leaving.current);
-    leaving.current = setTimeout(() => { field.current = null; brain.watch(null); brain.rest(); }, 160);
+    leaving.current = setTimeout(() => { field.current = null; brain.watch(null); if (brain.act !== 'jump') brain.rest(); }, 160);
   }
 
   function peek() {
@@ -128,6 +128,8 @@ export default function SignInScreen() {
       haptic.warn();
       brain.play(['nope', 0]);
       setProblem(result.message);
+    } else {
+      brain.rest();
     }
   }
 
@@ -147,6 +149,7 @@ export default function SignInScreen() {
       return;
     }
     setBusy(true);
+    brain.play(['jump', 0]);
     try {
       finish(await (signup ? createAccount(name, email, password) : signInWithPassword(email, password)));
     } finally {
@@ -159,6 +162,7 @@ export default function SignInScreen() {
     haptic.tap();
     setProblem(null);
     setBusy(true);
+    brain.play(['jump', 0]);
     try {
       finish(await action());
     } finally {
@@ -170,7 +174,7 @@ export default function SignInScreen() {
   const { height } = useWindowDimensions();
   // Tall phones give the title more room above; a small one needs it for the form.
   const drop = keyboard ? 6 : Math.max(6, Math.min(48, (height - 667) * 0.25));
-  const perk = () => { if (!field.current) brain.play(['ready', 700]); };
+  const perk = () => { if (!field.current && !busy) brain.play(['ready', 700]); };
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>

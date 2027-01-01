@@ -30,7 +30,7 @@ export default function AuthCallback() {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, backgroundColor: palette.background }}>
-      <Dado size={180} mood={problem ? 'nope' : 'ready'} />
+      <Dado size={180} mood={problem ? 'nope' : 'jump'} />
       <Text style={[type.heading, { color: palette.text, textAlign: 'center' }]}>
         {problem ?? 'Signing you in\u2026'}
       </Text>

@@ -10,6 +10,8 @@ import { Tap } from '@/components/ui';
 import { query } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
+import { openChat } from '@/lib/open-chat';
+import { useSidebar } from '@/lib/sidebar';
 import { deviceTimeZone } from '@/lib/time';
 import type { Home } from '@/lib/types';
 import { palette, shadow, type } from '@/lib/theme';
@@ -17,8 +19,6 @@ import { useApi } from '@/lib/use-api';
 import { useHoldToTalk } from '@/lib/voice';
 
 const REFRESH_MS = 60_000;
-// A longer line from Dado needs the whole row.
-const LONG_LINE = 26;
 
 /**
  * Home is Dado's room. Dado's pose follows your day (asleep in quiet hours,
@@ -27,14 +27,15 @@ const LONG_LINE = 26;
  */
 export default function HomeScreen() {
   const { width, height, wide } = useLayout();
+  const side = useSidebar();
   const home = useApi<Home>(`/api/home${query({ timezone: deviceTimeZone() })}`);
   const { reacting, talk } = useTalkToDado();
   // Hold Dado to talk: let go and the words go straight to the chat.
-  const voice = useHoldToTalk((text) => router.push({ pathname: '/chat', params: { prompt: text } }));
+  const voice = useHoldToTalk((text) => openChat({ prompt: text }));
   const listening = voice.state !== 'idle';
   const { reload } = home;
   const today = new Date();
-  const stageWidth = wide ? Math.min(width - 248, 760) : width;
+  const stageWidth = wide ? Math.min(width - side.width, 760) : width;
   const size = wide ? Math.min(380, height * 0.48) : Math.min(350, width - 40, height * 0.42);
   const data = home.data;
 
@@ -88,12 +89,6 @@ export default function HomeScreen() {
             <Drift delay={1200}>
               <Tap onPress={() => router.push('/inbox')} label={`${data.alerts} things need you`} style={[styles.pill, { backgroundColor: palette.lime }]}>
                 <Text style={styles.pillText}>{data.alerts === 1 ? '1 thing needs you' : `${data.alerts} things need you`}</Text>
-              </Tap>
-            </Drift>
-          ) : data && !reacting && !listening && data.line.length <= LONG_LINE ? (
-            <Drift delay={1200}>
-              <Tap onPress={() => router.push('/ideas')} label="Plan something fun" style={[styles.pill, { backgroundColor: palette.lime }]}>
-                <Text style={styles.pillText}>Fun ideas</Text>
               </Tap>
             </Drift>
           ) : <View />}

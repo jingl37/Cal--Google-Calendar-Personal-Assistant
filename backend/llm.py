@@ -30,7 +30,7 @@ LIGHT_MODEL = os.getenv("MUSE_LIGHT_MODEL", "muse-ember-1.1")
 # if plans come back too shallow.
 REASONING_EFFORT = os.getenv("MUSE_REASONING_EFFORT", "low")
 MODEL_CHAIN = list(dict.fromkeys([MODEL, LIGHT_MODEL]))
-MAX_TOOL_ROUNDS = 8
+MAX_TOOL_ROUNDS = 30  # a whole syllabus, even when the model adds one thing at a time
 
 client = OpenAI(api_key=api_key, base_url=BASE_URL, timeout=90, max_retries=0)
 

@@ -77,3 +77,13 @@ def test_turned_down_ideas_are_one_line_you_can_forget(client, db):
     assert [f["fact"] for f in known] == ["Not into these ideas: Go bowling; karaoke", "Likes tea"]
     client.delete(f"/api/memory/{known[0]['id']}")
     assert db.rows("profiles")[0]["facts"] == ["Likes tea"]
+
+
+def test_ideas_in_the_chat_join_the_conversation(client, db, monkeypatch):
+    answer(monkeypatch, '{"ideas":[{"slot":1,"title":"Film night","why":"Cosy.","minutes":90}]}')
+    first = client.post("/api/ideas", json={"timezone": "UTC", "chat": True}).json()
+    assert first["response"] and [i["title"] for i in first["ideas"]] == ["Film night"]
+    [saved] = db.rows("conversations")
+    assert saved["id"] == first["conversation_id"] and "Film night (" in saved["messages"][1]["text"]
+    client.post("/api/ideas", json={"timezone": "UTC", "chat": True, "conversation_id": saved["id"]})
+    assert len(db.rows("conversations")) == 1 and len(db.rows("conversations")[0]["messages"]) == 4

@@ -27,7 +27,7 @@ export default function GoogleCallback() {
   if (Platform.OS !== 'web') return <Redirect href="/" />;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, backgroundColor: palette.background }}>
-      <Dado size={180} mood={problem ? 'nope' : 'ready'} />
+      <Dado size={180} mood={problem ? 'nope' : 'jump'} />
       <Text role={problem ? 'alert' : undefined} style={[type.heading, { color: palette.text, textAlign: 'center', maxWidth: 420 }]}>
         {problem ?? 'Connecting your calendar\u2026'}
       </Text>

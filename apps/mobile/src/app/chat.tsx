@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,14 +8,19 @@ import { brain, type Pose } from '@/components/dado/brain';
 import { Dado } from '@/components/dado/dado';
 import { HoldToTalkButton, ListeningPill } from '@/components/hold-to-talk';
 import { Icon, type IconName } from '@/components/icons';
+import { IdeaCard } from '@/components/idea-card';
+import { SideBar } from '@/components/tab-bar';
+import { TypingDots } from '@/components/typing-dots';
 import { Button, Notice, RoundButton, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { appendFile, canTakePhotos, pickAttachment, type Picked, type PickFrom } from '@/lib/attach';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
+import { chatOpening, usedChatOpening } from '@/lib/open-chat';
+import { useSidebar } from '@/lib/sidebar';
 import { useSession } from '@/lib/session';
 import { dayOf, deviceTimeZone, formatTime, fromIsoDate } from '@/lib/time';
-import type { ChatCard, ChatReply, InboxItem } from '@/lib/types';
+import type { ChatCard, ChatReply, Idea, InboxItem } from '@/lib/types';
 import { palette, shadow, space, type } from '@/lib/theme';
 import { useUndo } from '@/lib/undo';
 import { useHoldToTalk } from '@/lib/voice';
@@ -23,20 +28,23 @@ import { useHoldToTalk } from '@/lib/voice';
 type Message =
   | { id: string; role: 'you' | 'dado'; text: string; file?: Picked }
   | { id: string; role: 'card'; card: ChatCard; undone?: boolean }
-  | { id: string; role: 'plan'; plan: InboxItem; answer?: 'added' | 'dropped' };
+  | { id: string; role: 'plan'; plan: InboxItem; answer?: 'added' | 'dropped' }
+  | { id: string; role: 'idea'; idea: Idea; answer?: 'added' | 'dropped' };
 
-const CHIPS = ['What\u2019s on today?', 'Find time to study', 'I\u2019m running late', 'Plan my evening'];
+const FUN = 'Fun ideas';
+const CHIPS = ['What\u2019s on today?', FUN, 'Find time to study', 'I\u2019m running late', 'Plan my evening'];
 // More than a word or two arriving at once was pasted, so it may be someone else's message.
 const PASTE = 30;
 const REACT_MS: Record<string, number> = { happy: 2600, run: 3200, clash: 3600, ready: 1800, nope: 0 };
 
 export default function ChatScreen() {
-  const params = useLocalSearchParams<{ prompt?: string; hello?: string }>();
+  const [opening] = useState(chatOpening);
+  const side = useSidebar();
   const { wide } = useLayout();
   const { session } = useSession();
   const { toast } = useUndo();
   const [messages, setMessages] = useState<Message[]>(() => [{
-    id: 'hello', role: 'dado', text: params.hello?.trim() || 'Hi! What are we planning?',
+    id: 'hello', role: 'dado', text: opening.hello?.trim() || 'Hi! What are we planning?',
   }]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,6 +54,7 @@ export default function ChatScreen() {
   const conversationId = useRef<string | null>(null);
   const input = useRef<TextInputInstance>(null);
   const sentPrompt = useRef(false);
+  const seenIdeas = useRef<string[]>([]);
   const pasted = useRef('');
 
   useEffect(() => () => { brain.watch(null); brain.rest(); }, []);
@@ -122,12 +131,40 @@ export default function ChatScreen() {
   }
 
   useEffect(() => {
-    if (params.prompt && !sentPrompt.current) {
+    if (opening.prompt && !sentPrompt.current) {
       sentPrompt.current = true;
-      send(params.prompt);
+      send(opening.prompt);
     }
+    usedChatOpening();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.prompt]);
+  }, [opening.prompt]);
+
+  /** Ideas for free time, right here in the chat. */
+  async function funIdeas() {
+    if (busy) return;
+    haptic.tap();
+    setMessages((m) => [...m, { id: `u${Date.now()}`, role: 'you', text: FUN }]);
+    setBusy(true);
+    brain.rest();
+    brain.watch('think');
+    try {
+      const result = await api<{ response: string; ideas: Idea[]; conversation_id: string }>('/api/ideas', {
+        method: 'POST', body: { timezone: deviceTimeZone(), seen: seenIdeas.current.slice(-30), chat: true, conversation_id: conversationId.current },
+      });
+      conversationId.current = result.conversation_id;
+      seenIdeas.current.push(...result.ideas.map((idea) => idea.title));
+      const now = Date.now();
+      setMessages((m) => [...m, { id: `d${now}`, role: 'dado', text: result.response },
+        ...result.ideas.map((idea, i) => ({ id: `i${now}-${i}`, role: 'idea' as const, idea }))]);
+      react(result.ideas.length ? 'happy' : 'ready');
+    } catch (error) {
+      haptic.warn();
+      setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'dado', text: error instanceof ApiError ? error.message : 'Something went wrong. Try again.' }]);
+      react('nope');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function undoCard(id: string, card: ChatCard) {
     try {
@@ -152,7 +189,7 @@ export default function ChatScreen() {
   }
 
   function answerPlan(id: string, answer?: 'added' | 'dropped') {
-    setMessages((m) => m.map((x) => (x.id === id && x.role === 'plan' ? { ...x, answer } : x)));
+    setMessages((m) => m.map((x) => (x.id === id && (x.role === 'plan' || x.role === 'idea') ? { ...x, answer } : x)));
   }
 
   function watchCaret(length: number) {
@@ -164,18 +201,24 @@ export default function ChatScreen() {
   const shown = [...messages].reverse();
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[{ flex: 1 }, wide && { width: '100%', maxWidth: 800, alignSelf: 'center' }]}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, flexDirection: 'row', backgroundColor: palette.background }}>
+      {wide ? <SideBar inChat current="index" onPick={(name) => {
+        if (router.canGoBack()) router.back();
+        router.navigate(name === 'index' ? '/' : `/${name as 'todo' | 'calendar' | 'me'}`);
+      }} /> : null}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={styles.header}>
           <RoundButton label="Back to home" onPress={() => router.back()} size={48}>
             <Icon name="back" size={24} />
           </RoundButton>
           <Text accessibilityRole="header" style={[type.heading, { fontSize: 24, flex: 1, textAlign: 'center', color: palette.text }]}>Dado</Text>
           <View style={{ width: 68, height: 48 }}>
-            <View style={{ position: 'absolute', right: -6, top: -18 }}>
-              <Dado size={80} />
-            </View>
+            {/* The open sidebar already shows Dado. */}
+            {wide && side.open ? null : (
+              <View style={{ position: 'absolute', right: -6, top: -18 }}>
+                <Dado size={80} />
+              </View>
+            )}
           </View>
         </View>
 
@@ -185,11 +228,16 @@ export default function ChatScreen() {
           keyExtractor={(m) => m.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 12 }}
-          ListHeaderComponent={busy ? <View style={[styles.bubble, styles.dado]}><Text style={styles.text}>Let me look…</Text></View> : undefined}
+          ListHeaderComponent={busy ? <View style={[styles.bubble, styles.dado]}><TypingDots /></View> : undefined}
           renderItem={({ item }) => item.role === 'card'
             ? <ChangeCard card={item.card} undone={!!item.undone} onUndo={() => undoCard(item.id, item.card)} />
             : item.role === 'plan'
             ? <PlanCard plan={item.plan} answer={item.answer} onAnswer={(answer) => answerPlan(item.id, answer)} />
+            : item.role === 'idea'
+            ? <View style={{ gap: 12, alignItems: 'flex-start' }}>
+                <IdeaCard idea={item.idea} answer={item.answer} onAnswer={(answer) => answerPlan(item.id, answer)} />
+                {!busy && item.id === messages[messages.length - 1].id ? <Button label="Show me others" kind="soft" height={44} onPress={funIdeas} /> : null}
+              </View>
             : (
               <View style={{ gap: 6 }}>
                 {item.file ? <SentFile file={item.file} /> : null}
@@ -202,14 +250,14 @@ export default function ChatScreen() {
             )}
         />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+        {messages.some((m) => m.role === 'you') ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm }} style={{ flexGrow: 0 }}>
           {CHIPS.map((chip) => (
-            <Tap key={chip} label={chip} onPress={() => send(chip)} disabled={busy} style={styles.chip}>
+            <Tap key={chip} label={chip} onPress={() => (chip === FUN ? funIdeas() : send(chip))} disabled={busy} style={styles.chip}>
               <Text style={[type.small, { color: palette.text }]}>{chip}</Text>
             </Tap>
           ))}
-        </ScrollView>
+        </ScrollView>}
 
         <ListeningPill state={voice.state} heard={voice.heard} />
         {voice.error ? (
@@ -374,11 +422,12 @@ function webHeight(text: string): number {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
-  bubble: { maxWidth: '78%', paddingVertical: 13, paddingHorizontal: 18 },
+  // Wide screens fill up, but a line of text stays readable.
+  bubble: { maxWidth: Platform.OS === 'web' ? 'min(78%, 720px)' as '78%' : '78%', paddingVertical: 13, paddingHorizontal: 18 },
   you: { alignSelf: 'flex-end', backgroundColor: palette.text, borderRadius: 24, borderBottomRightRadius: 6 },
   dado: { alignSelf: 'flex-start', backgroundColor: palette.surface, borderRadius: 24, borderBottomLeftRadius: 6 },
   text: { ...type.body, color: palette.text },
-  card: { alignSelf: 'stretch', padding: 16, borderRadius: 28, backgroundColor: palette.surface, gap: 14 },
+  card: { width: '100%', maxWidth: 560, padding: 16, borderRadius: 28, backgroundColor: palette.surface, gap: 14 },
   dateTile: { width: 56, height: 60, borderRadius: 18, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center' },
   cardButton: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   voiceError: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 18, backgroundColor: palette.limeSoft },

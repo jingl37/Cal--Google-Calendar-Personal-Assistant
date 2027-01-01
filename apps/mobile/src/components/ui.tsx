@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
   type GestureResponderEvent, type RefreshControlProps, type StyleProp, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,7 +56,7 @@ export function Card({ children, style, tone = 'surface' }: { children: ReactNod
 }
 
 /** A pressable that shrinks a touch and taps back, like a native control. */
-export function Tap({ onPress, onLongPress, children, style, label, role = 'button', disabled, selected, hint }: {
+export function Tap({ onPress, onLongPress, children, style, label, role = 'button', disabled, selected, expanded, hint }: {
   onPress?: () => void;
   onLongPress?: () => void;
   children: ReactNode;
@@ -65,6 +65,7 @@ export function Tap({ onPress, onLongPress, children, style, label, role = 'butt
   role?: 'button' | 'link' | 'checkbox' | 'switch' | 'tab';
   disabled?: boolean;
   selected?: boolean;
+  expanded?: boolean;
   hint?: string;
 }) {
   const scale = useState(() => new Animated.Value(1))[0];
@@ -76,6 +77,7 @@ export function Tap({ onPress, onLongPress, children, style, label, role = 'butt
       accessibilityLabel={label}
       accessibilityHint={hint}
       aria-disabled={disabled}
+      aria-expanded={expanded}
       aria-selected={role === 'checkbox' || role === 'switch' ? undefined : selected}
       aria-checked={role === 'checkbox' || role === 'switch' ? !!selected : undefined}
       disabled={disabled}
@@ -104,6 +106,9 @@ function splitLayout(style: StyleProp<ViewStyle>) {
     if (inner.width !== undefined) outer.width = inner.width;
     if (inner.height !== undefined) outer.height = inner.height;
   }
+  // The browser's focus ring follows the target's corners.
+  if (inner.borderRadius !== undefined) outer.borderRadius = inner.borderRadius;
+  if (Platform.OS === 'web') outer.outlineColor = palette.text;
   if (outer.flex !== undefined || outer.flexGrow !== undefined) inner.flexGrow = 1;
   return { outer: outer as ViewStyle, inner: inner as ViewStyle };
 }

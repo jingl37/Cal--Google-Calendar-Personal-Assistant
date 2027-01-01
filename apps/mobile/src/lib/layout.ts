@@ -11,5 +11,3 @@ export function useLayout(): Layout {
   const web = Platform.OS === 'web';
   return { web, width, height, wide: web && width >= VP.wide, medium: width >= VP.medium };
 }
-
-export const SIDEBAR_WIDTH = 248;

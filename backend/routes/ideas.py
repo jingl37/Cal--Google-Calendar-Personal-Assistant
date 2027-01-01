@@ -12,8 +12,9 @@ import ideas
 from config import DEFAULT_TIMEZONE
 from deps import any_calendar_user
 from routes.common import zone_for
+from routes.conversations import get_or_create_conversation
 from routes.events import load_user_facts
-from supabase_store import AuthUser, current_user
+from supabase_store import AuthUser, current_user, save_conversation
 
 router = APIRouter()
 log = logging.getLogger("cal.ideas")
@@ -23,6 +24,9 @@ class IdeasInput(BaseModel):
     timezone: str = DEFAULT_TIMEZONE
     # Titles already on screen, so "Show me others" brings new ones.
     seen: list[str] = Field(default_factory=list, max_length=30)
+    # Asked from the chat: the answer joins that conversation, so "add the first one" works.
+    chat: bool = False
+    conversation_id: str | None = None
 
 
 class TurnDownInput(BaseModel):
@@ -38,14 +42,34 @@ async def get_ideas(input_data: IdeasInput, user: AuthUser = Depends(any_calenda
     facts = profile.get("facts") or []
     result = {"ideas": [], "free": bool(slots), "knows_you": bool(facts or noticed)}
     if not slots:
-        return result
+        return await _in_chat(user, input_data, result)
     try:
         result["ideas"] = await run_in_threadpool(
             ideas.ask, slots, facts, [h["text"] for h in noticed], [title[:80] for title in input_data.seen])
     except Exception as exc:  # the reason may quote what Dado knows, so it isn't passed on
         log.warning("Couldn't get ideas: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="I couldn't think of anything just now. Try again in a moment.") from exc
-    return result
+    return await _in_chat(user, input_data, result)
+
+
+async def _in_chat(user: AuthUser, input_data: IdeasInput, result: dict) -> dict:
+    """Add what Dado says about the ideas, and keep it in the conversation."""
+    if not input_data.chat:
+        return result
+    found, zone = result["ideas"], zone_for(input_data.timezone)
+    says = ("Here's what I'd do with your free time." if found else "I've got nothing new right now. Ask me again later."
+            if result["free"] else "Your week is full, so there's no room for one right now.")
+
+    def line(idea: dict) -> str:
+        start, end = (datetime.fromisoformat(idea[side]).astimezone(zone) for side in ("start", "end"))
+        return f'{idea["title"]} ({start:%a %Y-%m-%d %H:%M} to {end:%H:%M})'
+    conversation = await get_or_create_conversation(user, input_data.conversation_id, "Fun ideas")
+    now = datetime.now().isoformat()
+    conversation["messages"] += [
+        {"role": "user", "text": "Fun ideas", "created_at": now},
+        {"role": "bot", "text": " ".join([says, "; ".join(map(line, found))]).strip(), "created_at": now}]
+    await save_conversation(user, conversation)
+    return {**result, "response": says, "conversation_id": conversation["id"]}
 
 
 @router.post("/api/ideas/turn-down")

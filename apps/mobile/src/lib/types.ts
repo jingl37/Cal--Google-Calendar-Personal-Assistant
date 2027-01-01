@@ -110,6 +110,9 @@ export type ChatCard = {
   action_id: string;
 };
 
+/** Something fun that fits a free stretch. */
+export type Idea = { title: string; why: string; start: string; end: string };
+
 export type ChatReply = {
   response: string;
   conversation_id: string;

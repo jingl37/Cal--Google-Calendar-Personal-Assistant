@@ -9,9 +9,9 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-export type Pose = 'gasp' | 'cover' | 'sleep' | 'focus' | 'happy' | 'clash' | 'run' | 'newday' | 'ready' | 'nope' | 'drowsy';
+export type Pose = 'gasp' | 'cover' | 'sleep' | 'focus' | 'happy' | 'clash' | 'run' | 'newday' | 'ready' | 'nope' | 'drowsy' | 'jump';
 
-/** Row in the expression sheet and the frame the pose settles on (-1 loops). */
+/** Row in the expression sheet and the frame the pose settles on (-1 loops, -2 goes back and forth). */
 export const POSES: Record<Exclude<Pose, 'drowsy'>, [row: number, frame: number]> = {
   gasp: [0, 7],
   cover: [1, 7],
@@ -23,6 +23,7 @@ export const POSES: Record<Exclude<Pose, 'drowsy'>, [row: number, frame: number]
   newday: [5, 7],
   ready: [6, 7],
   nope: [7, 7],
+  jump: [2, -2],
 };
 
 /** What Dado watches: a text field as you type, a secret it hides from, or nothing. */

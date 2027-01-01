@@ -150,19 +150,7 @@ export default function MeScreen() {
         <Row icon="tray" label="Waiting for you" onPress={() => router.push('/inbox')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
-      </Card>
-
-      <Card style={styles.list}>
         <Row icon="heart" label="What Dado knows" onPress={() => router.push('/memory')}>
-          <Icon name="arrow" size={20} color={palette.textMuted} />
-        </Row>
-        <Row icon="sun" label="Plan something fun" onPress={() => router.push('/ideas')}>
-          <Icon name="arrow" size={20} color={palette.textMuted} />
-        </Row>
-        <Row icon="camera" label="Schedule or syllabus" onPress={() => router.push('/import')}>
-          <Icon name="arrow" size={20} color={palette.textMuted} />
-        </Row>
-        <Row icon="sparkle" label="Run setup again" onPress={() => router.push('/welcome')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
       </Card>
@@ -213,6 +201,9 @@ export default function MeScreen() {
           </Row>
         ) : null}
         {google.error ? <Notice tone="danger" text={google.error} style={{ marginBottom: space.sm }} /> : null}
+        <Row icon="sparkle" label="Run setup again" onPress={() => router.push('/welcome')}>
+          <Icon name="arrow" size={20} color={palette.textMuted} />
+        </Row>
       </Card>
 
       {problem ? <Notice tone="danger" text={problem} /> : null}

@@ -8,6 +8,7 @@ import { Card, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap } from
 import { WeekStrip } from '@/components/week-strip';
 import { api, ApiError, query } from '@/lib/api';
 import { deviceEvents } from '@/lib/device-calendar';
+import { openChat } from '@/lib/open-chat';
 import { useLayout } from '@/lib/layout';
 import { addDays, dayOf, deviceTimeZone, formatDay, formatRange, formatTime, fromIsoDate, isoDate, startOfWeek } from '@/lib/time';
 import type { Agenda, EventItem } from '@/lib/types';
@@ -233,7 +234,7 @@ export default function CalendarScreen() {
                 <SheetRow icon={<Icon name="edit" />} label="Edit event" detail={open.repeats ? 'Changes only this one' : undefined}
                   onPress={() => { const e = open; setOpen(null); router.push({ pathname: '/event', params: { event: JSON.stringify(e) } }); }} />
                 <SheetRow icon={<Icon name="sparkle" />} label="Ask Dado to move it"
-                  onPress={() => { const t = open.title; setOpen(null); router.push({ pathname: '/chat', params: { prompt: `Move "${t}" on ${formatDay(selected)} to another good time.` } }); }} />
+                  onPress={() => { const t = open.title; setOpen(null); openChat({ prompt: `Move "${t}" on ${formatDay(selected)} to another good time.` }); }} />
               </>
             )}
             {open.source.writable && (

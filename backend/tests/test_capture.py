@@ -169,3 +169,21 @@ def test_a_failed_turn_keeps_nothing(client, db, monkeypatch):
     chat_with(monkeypatch, [lambda do: 1 / 0])
     assert client.post("/api/chat", json={"message": SECRET, "timezone": "UTC"}).status_code == 500
     assert "locker" not in json.dumps(db.tables, default=str)
+
+
+def test_a_long_syllabus_dropped_in_the_chat(client, db, monkeypatch):
+    import routes.chat as chat
+    monkeypatch.setattr(chat, "image_urls", lambda *a: ["data:image/png;base64,AA=="])
+    monkeypatch.setattr(chat, "later_pages", lambda *a: "Final exam is on page 9")
+
+    def adds(do):
+        do["create_event"]("CS 101", f"{DAY}T09:00:00", f"{DAY}T10:00:00", repeat="RRULE:FREQ=WEEKLY;COUNT=12")
+        do["create_event"]("CS 101 Final", f"{DAY}T14:00:00", f"{DAY}T16:00:00")
+        do["add_task"]("CS 101 Essay", due_at=f"{DAY}T23:59:00")
+        return "All added."
+    said, _ = chat_with(monkeypatch, [lambda do: "I found CS 101, a final and an essay. Add them?", adds])
+    first = client.post("/api/chat/attachment", files={"file": ("cs101.pdf", b"%PDF", "application/pdf")}, data={"timezone": "UTC"}).json()
+    assert "Final exam is on page 9" in said[0] and db.rows("events") == []
+    second = client.post("/api/chat", json={"message": "yes", "timezone": "UTC", "conversation_id": first["conversation_id"]}).json()
+    assert "a final and an essay" in said[1] and len(second["cards"]) == 3
+    assert {e["title"] for e in db.rows("events")} == {"CS 101", "CS 101 Final"} and db.rows("tasks")[0]["title"] == "CS 101 Essay"
