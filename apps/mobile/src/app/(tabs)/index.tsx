@@ -55,14 +55,14 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: palette.background }}>
-      <View style={styles.header}>
+      <View style={[styles.header, !wide && { paddingTop: 48 }]}>
         <Text style={[type.body, { fontSize: 20, color: palette.textMuted }]}>
           {today.toLocaleDateString([], { weekday: 'long' })}
         </Text>
         <Text accessibilityRole="header" style={[type.hero, { color: palette.text }]}>
           {today.toLocaleDateString([], { month: 'long', day: 'numeric' })}
         </Text>
-        {/* Small on a phone, so it stays above a long date such as September 30. */}
+        {/* On a phone it sits above the date, clear of a long one such as September 30. */}
         <View style={[styles.mail, wide && { top: 20, right: 24 }]}>
           <RoundButton label="Waiting for you" onPress={() => router.push('/inbox')} size={wide ? 52 : 44}>
             <Icon name="mail" size={wide ? 24 : 22} />
@@ -89,7 +89,7 @@ export default function HomeScreen() {
           onLongPress={() => { haptic.pick(); brain.play(['ready', 0]); voice.start(); }}
           onPressOut={() => { if (listening) { brain.rest(); voice.stop(); } }}
           delayLongPress={300}
-          style={{ width: size, height: size, alignSelf: 'center', marginTop: 96 }}>
+          style={{ width: size, height: size, alignSelf: 'center', marginTop: height < 700 ? 78 : 96 }}>
           <Dado size={size} mood={data?.mood ?? null} reacting={reacting} />
         </Pressable>
 
