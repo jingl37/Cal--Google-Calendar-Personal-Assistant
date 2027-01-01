@@ -10,7 +10,7 @@ import { useLayout, VP } from '@/lib/layout';
 import { palette, radius, shadow, space, type } from '@/lib/theme';
 
 /** Room for the tab bar and Dado standing on it. */
-export const TAB_BAR_SPACE = 160;
+export const TAB_BAR_SPACE = 176;
 
 /** A tab screen: cream background, big title, room for the floating tab bar. */
 export function Screen({ title, right, children, refreshControl, scroll = true, column }: {

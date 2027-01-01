@@ -12,43 +12,54 @@ import { brain } from './brain';
 import { PageNumber } from './dado';
 import { PLACES, type Place } from './page-number';
 
-const SHEET = require('../../../assets/dado/blank/bar.webp');
+const SHEET = require('../../../assets/dado/blank/bar-sit.webp');
 const SCALE = 0.28;
 const [CX, CY, CW, CH] = BAR_CROP;
 const W = CW * SCALE;
 const H = (BAR_FEET - CY) * SCALE;
 /** How far Dado is pushed down behind the bar, in points. */
 const GONE = 86;
-const PEEK = 13;
+/** Sitting, the feet hang this far over the bar's edge. */
+const OVER = 12;
 /** Standing on the bar, the feet come this far over its edge. */
 const LIP = 4;
 const FRAME_MS = 33;
 const LOOP = 48;
 const LOOKS = 48;
+const SIT_DOWN = 63;
+const SIT_DOWN_FRAMES = 9;
 
-// What Dado is up to. Dances are [first frame, number of frames].
+// Dado comes in with a few hops along the bar. Each is one sway, facing right.
+const HOPS = 3;
+const HOP_FROM = 12;
+const HOP_FRAMES = 12;
+const LEAP = 9;
+
+// What Dado is up to. A dance can start with the hops to its spot on the right.
 const HIDE = 1;
 const DANCE = 2;
-const PEEKING = 3;
+const SITTING = 3;
 const SHAKE = 4;
-type Order = { kind: number; from: number; frames: number };
+type Order = { kind: number; from: number; frames: number; hops?: number };
 const HIDING: Order = { kind: HIDE, from: 0, frames: 0 };
 const SHAKING: Order = { kind: SHAKE, from: 0, frames: 0 };
 const SWAY: Order = { kind: DANCE, from: 0, frames: 24 };
 const SPIN: Order = { kind: DANCE, from: 24, frames: 24 };
 const DANCE_ONCE: Order = { kind: DANCE, from: 0, frames: LOOP };
-const DANCE_TWICE: Order = { kind: DANCE, from: 0, frames: LOOP * 2 };
+const ARRIVE: Order = { kind: DANCE, from: 0, frames: LOOP, hops: HOPS };
 
 /**
- * Dado on the phone's tab bar: pops up from behind it, dances on its edge, then
- * peeks over it and dances again now and then. Tap to talk. `away` is for Home,
+ * Dado on the phone's tab bar: pops up from behind it, hops along to the
+ * right, dances, then sits on its edge and dances again now and then. Tap to talk. `away` is for Home,
  * where Dado is out on the page.
  */
 export function BarDado({ tab, away, reacting, bottom, onPress }: {
   tab: string; away: boolean; reacting: boolean; /** The top edge of the bar, from the bottom of the screen. */ bottom: number; onPress: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const center = Math.round(width * 0.63);
+  // As far right as the bar's top is still flat under Dado.
+  const center = width - 72;
+  const start = Math.round(width * 0.36) - center;
   const today = useToday();
 
   const order = useSharedValue<Order | null>(null);
@@ -57,6 +68,9 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
   const next = useSharedValue(0);
   const down = useSharedValue(GONE);
   const speed = useSharedValue(0);
+  const seated = useSharedValue(1);
+  const along = useSharedValue(0);
+  const leap = useSharedValue(0);
   const frame = useSharedValue(LOOKS + 2);
   const squash = useSharedValue(0);
   const hop = useSharedValue(0);
@@ -70,7 +84,9 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
   const still = useSharedValue(false);
 
   useEffect(() => {
-    order.set(away ? HIDING : doing.get().kind === HIDE ? DANCE_TWICE : SWAY);
+    if (away) order.set(HIDING);
+    else if (doing.get().kind === HIDE) order.set(ARRIVE);
+    else if (!doing.get().hops) order.set(SWAY);
   }, [away, tab, order, doing]);
   useEffect(() => {
     if (reacting && !away) order.set(SPIN);
@@ -100,35 +116,47 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
       doing.set(asked);
       order.set(null);
       since.value = now;
+      if (asked.hops) along.value = start;
     }
     const t = now - since.value;
     let { kind } = doing.get();
     const { from, frames } = doing.get();
-    if (still.value && kind !== HIDE) kind = PEEKING;
+    if (still.value && kind !== HIDE) kind = SITTING;
     if (kind === HIDE && down.value >= GONE) return;
 
     let show = -1;
-    let to = kind === HIDE ? GONE : asleep.value ? PEEK + 8 : PEEK;
+    let hopping = false;
+    leap.value = 0;
+    const to = kind === HIDE ? GONE : 0;
     if (kind === DANCE) {
       // The dance starts once Dado is up on the bar.
-      const n = Math.floor((t - 200) / FRAME_MS);
-      if (n >= frames) {
-        doing.set({ kind: PEEKING, from: 0, frames: 0 });
-        next.value = now + 9000 + Math.random() * 7000;
+      const exact = Math.max(0, (t - 200) / FRAME_MS);
+      const n = Math.floor(exact) - (doing.get().hops ?? 0) * HOP_FRAMES;
+      if (n < 0) {
+        const done = exact / HOP_FRAMES;
+        const part = Math.max(0, Math.min(1, ((done % 1) - 0.12) / 0.76));
+        along.value = start * (1 - (Math.floor(done) + part) / HOPS);
+        leap.value = Math.sin(Math.PI * part) * LEAP;
+        hopping = true;
+        show = HOP_FROM + (Math.floor(exact) % HOP_FRAMES);
+      } else if (n < frames) {
+        show = from + (n % LOOP);
+      } else if (n < frames + SIT_DOWN_FRAMES) {
+        show = SIT_DOWN + n - frames;
       } else {
-        to = 0;
-        show = from + (Math.max(0, n) % LOOP);
+        doing.set({ kind: SITTING, from: 0, frames: 0 });
+        next.value = now + 9000 + Math.random() * 7000;
       }
     } else if (kind === SHAKE) {
       look.value = Math.sin(t / 55);
-      if (t > 620) doing.set({ kind: PEEKING, from: 0, frames: 0 });
+      if (t > 620) doing.set({ kind: SITTING, from: 0, frames: 0 });
       next.value = now + 9000;
-    } else if (kind === PEEKING && !asleep.value && !still.value && now > next.value) {
+    } else if (kind === SITTING && !asleep.value && !still.value && now > next.value) {
       order.set(DANCE_ONCE);
     }
 
     if (show < 0) {
-      // Peeking: glance around, follow a finger, blink.
+      // Sitting: glance around, follow a finger, blink.
       const w = wander.value;
       if (now > w.at) wander.value = { to: [0, -1, 1, 0, 0.5, -0.5][Math.floor(Math.random() * 6)], at: now + 1800 + Math.random() * 2600, blink: Math.random() < 0.7 ? now : w.blink };
       if (still.value) look.value = 0;
@@ -143,6 +171,11 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
       noNumber.value = !at;
       if (at) place.value = at;
     }
+
+    // Cut short, Dado slides the rest of the way.
+    if (!hopping && kind !== HIDE) along.value = still.value ? 0 : along.value * Math.max(0, 1 - dt * 9);
+    const seat = show >= SIT_DOWN ? (show - SIT_DOWN + 1) / SIT_DOWN_FRAMES : show >= LOOKS ? 1 : 0;
+    seated.value = seat;
 
     // Height off the bar, and a little squash when the feet land.
     const beat = (show % 12) / 12;
@@ -162,17 +195,28 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
     }
   });
 
-  const clip = useAnimatedStyle(() => ({ transform: [{ translateY: LIP * Math.max(0, Math.min(1, 1 - down.value / 9)) }] }));
-  const body = useAnimatedStyle(() => ({
-    transform: [{ translateY: down.value }, { scaleX: 1 + squash.value * 0.7 }, { scaleY: 1 - squash.value }],
+  // Hidden, Dado is cut off at the bar's top edge. Up on the bar, the feet may come over it.
+  const clip = useAnimatedStyle(() => ({
+    transform: [{ translateX: along.value }, { translateY: OVER * Math.max(0, Math.min(1, 1 - down.value / 9)) }],
   }));
+  const body = useAnimatedStyle(() => {
+    const up = Math.max(0, Math.min(1, 1 - down.value / 9));
+    return {
+      transform: [
+        { translateY: down.value - leap.value - up * (OVER - LIP + 2 * seated.value) },
+        { scaleX: 1 + squash.value * 0.7 }, { scaleY: 1 - squash.value },
+      ],
+    };
+  });
   const sheet = useAnimatedStyle(() => ({
     transform: [{ translateX: -(frame.value % BAR_COLS) * W }, { translateY: -Math.floor(frame.value / BAR_COLS) * CH * SCALE }],
   }));
   const shade = useAnimatedStyle(() => ({
     opacity: Math.max(0, Math.min(1, 1 - down.value / 9)) * (0.2 - hop.value * 0.13),
-    transform: [{ scaleX: 3.5 - hop.value * 1.2 }, { scaleY: 0.45 }],
+    transform: [{ translateX: along.value }, { translateY: -4 * seated.value }, { scaleX: 3.5 - hop.value * 1.2 }, { scaleY: 0.45 }],
   }));
+
+  const spot = useAnimatedStyle(() => ({ transform: [{ translateX: along.value }] }));
 
   return (
     <>
@@ -189,7 +233,9 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
         </Animated.View>
       </Animated.View>
       {away ? null : (
-        <Tap onPress={onPress} label="Talk to Dado" hint="Opens the chat" style={[styles.touch, { left: center - 36, bottom }]}>{null}</Tap>
+        <Animated.View style={[styles.touch, { left: center - 36, bottom }, spot]}>
+          <Tap onPress={onPress} label="Talk to Dado" hint="Opens the chat" style={styles.tap}>{null}</Tap>
+        </Animated.View>
       )}
     </>
   );
@@ -200,5 +246,6 @@ const styles = StyleSheet.create({
   body: { width: W, height: H, transformOrigin: '50% 100%' },
   // A circle, flattened into the shadow under the feet.
   shade: { position: 'absolute', width: 16, height: 16, borderRadius: 8, backgroundColor: palette.text },
-  touch: { position: 'absolute', width: 72, height: 72, borderRadius: 24 },
+  touch: { position: 'absolute' },
+  tap: { width: 72, height: 78, borderRadius: 24 },
 });
