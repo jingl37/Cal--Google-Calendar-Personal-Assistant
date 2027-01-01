@@ -14,7 +14,7 @@ const SHOW_MS = 700;
 
 /**
  * The opening screen with today's Dado. Phones only allow one fixed splash
- * picture, so that one has an empty page and this takes over from it.
+ * picture, so that one has a heart on the page and this takes over from it.
  */
 export function Opening({ ready }: { ready: boolean }) {
   const today = useToday();
