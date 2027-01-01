@@ -1,13 +1,13 @@
-"""Google sync: keep a copy of every Google event in Cal's own store.
+"""Google sync: keep a copy of every Google event in Lately's own store.
 
 Each calendar is read once in full, then only its changes are fetched with
-Google's sync token. When something Cal already knows about
-changes outside Cal, Cal asks before updating its copy, so the change lands in
+Google's sync token. When something Lately already knows about
+changes outside Lately, Lately asks before updating its copy, so the change lands in
 the Inbox as an "Accept change?" card. New events simply appear.
 
 Changes are picked up when the app asks for the agenda (at most every
 SYNC_EVERY), and right away through Google's push notices when PUBLIC_API_URL
-is set. Changes Cal makes itself are never reported back as outside changes.
+is set. Changes Lately makes itself are never reported back as outside changes.
 """
 
 import asyncio
@@ -27,7 +27,7 @@ import store
 from calendar_assist import CURRENT_ACCOUNTS, WRITABLE_ROLES, restore_event
 from supabase_store import AuthUser, rest
 
-log = logging.getLogger("cal.sync")
+log = logging.getLogger("lately.sync")
 
 PAST, FUTURE = timedelta(days=60), timedelta(days=400)
 # The full read is repeated monthly so the far end of the window keeps moving.
@@ -50,7 +50,7 @@ def lock_for(user: AuthUser) -> asyncio.Lock:
 
 
 def mark_own(user: AuthUser, event_id: str):
-    """Remember a change Cal made, so its echo isn't taken for an outside one."""
+    """Remember a change Lately made, so its echo isn't taken for an outside one."""
     now = time.monotonic()
     for key in [k for k, until in _own.items() if until < now]:
         del _own[key]
@@ -127,7 +127,7 @@ def _google_times(row: dict) -> dict:
 
 
 def can_put_back(calendar: dict, item: dict) -> bool:
-    """Whether Cal may restore the event: not on read-only calendars or other people's invites."""
+    """Whether Lately may restore the event: not on read-only calendars or other people's invites."""
     organizer = item.get("organizer")
     mine = not organizer or organizer.get("self") or item.get("guestsCanModify")
     return calendar.get("access_role") in WRITABLE_ROLES and bool(mine)
@@ -327,7 +327,7 @@ async def _raise_cards(user: AuthUser, calendar: dict, changes: list[dict]):
     waiting = {(i.get("payload") or {}).get("key"): i for i in await rest(user, "GET", "inbox_items", params={
         "user_id": f"eq.{user.id}", "kind": "eq.outside_change", "status": "eq.pending", "select": "*"}) or []}
     for series, group in groups.items():
-        # Cal can't undo what happened on a read-only calendar, so there it just
+        # Lately can't undo what happened on a read-only calendar, so there it just
         # follows along and the card only tells you.
         applied = not all(c["can_put_back"] for c in group)
         if applied:
@@ -365,7 +365,7 @@ async def accept_change(user: AuthUser, payload: dict):
 
 
 async def put_back(user: AuthUser, payload: dict):
-    """Undo an outside change: restore Google to the version Cal kept."""
+    """Undo an outside change: restore Google to the version Lately kept."""
     if payload.get("applied"):
         return
     async with lock_for(user):
@@ -426,7 +426,7 @@ async def sync_all(user: AuthUser, force: bool = False) -> None:
 
 
 async def absorb(user: AuthUser, account_id: str | None, external_id: str | None) -> None:
-    """Pick up the result of Cal's own write right away."""
+    """Pick up the result of Lately's own write right away."""
     async with lock_for(user):
         calendars = await rest(user, "GET", "calendars", params={"user_id": f"eq.{user.id}", "select": "*"}) or []
         calendar = find_calendar(calendars, account_id, external_id, await _emails(user))
@@ -436,7 +436,7 @@ async def absorb(user: AuthUser, account_id: str | None, external_id: str | None
         try:
             await _sync_calendar(user, account, calendar)
         except Exception:  # noqa: BLE001 - the next sync tries again
-            log.exception("Couldn't read back a change Cal made")
+            log.exception("Couldn't read back a change Lately made")
 
 
 async def _emails(user: AuthUser) -> dict[str, str]:

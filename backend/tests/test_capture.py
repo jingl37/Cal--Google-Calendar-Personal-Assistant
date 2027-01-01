@@ -88,7 +88,7 @@ def test_syllabus_exams_and_due_dates(client, db, model):
     assert client.put(where, json={"classes": [], "exams": bad}).status_code == 422
     assert client.put(where, json={"classes": [], "exams": body["exams"], "deadlines": body["deadlines"]}).status_code == 200
     done = client.post(f"{where}/import", params={"timezone": "UTC"}).json()
-    assert done["message"] == "Added 2 exams, 1 due date to Cal."
+    assert done["message"] == "Added 2 exams, 1 due date to Lately."
     events = {e["title"]: e for e in db.rows("events")}
     assert events["CS 101 Final"]["all_day"] and events["CS 101 Midterm"]["starts_at"] == f"{DAY}T14:00:00+00:00"
     [task] = db.rows("tasks")
@@ -116,7 +116,7 @@ def test_later_pdf_pages_are_read_as_text(model):
 
 
 def chat_with(monkeypatch, script):
-    """Dado's next turns, each a function that gets the tools."""
+    """Nico's next turns, each a function that gets the tools."""
     import routes.chat as chat
     said, facts = [], []
 
@@ -157,7 +157,7 @@ def test_a_message_pasted_in_the_chat(client, db, monkeypatch):
     assert db.rows("events") == []
 
 
-def test_a_paste_is_not_kept_even_if_dado_forgets_to_say_so(client, db, monkeypatch):
+def test_a_paste_is_not_kept_even_if_nico_forgets_to_say_so(client, db, monkeypatch):
     chat_with(monkeypatch, [lambda do: "No plans in that one.", lambda do: do["forget_message"]() and "Nothing here."])
     client.post("/api/chat", json={"message": SECRET, "timezone": "UTC", "pasted": True})
     client.post("/api/chat/attachment", files={"file": ("Maya 4471.png", b"png", "image/png")}, data={"timezone": "UTC"})

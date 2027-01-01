@@ -10,7 +10,7 @@ import httpx
 
 import store
 
-log = logging.getLogger("cal.push")
+log = logging.getLogger("lately.push")
 
 URL = "https://exp.host/--/api/v2/push/"
 RECEIPTS_AFTER = 15 * 60  # seconds; Expo knows by then whether Apple took it
@@ -49,7 +49,7 @@ async def send(tokens: list[str], title: str, body: str, url: str, ttl: int, col
 
 
 async def check_receipts():
-    """Find out about phones that no longer have Cal, and stop sending to them."""
+    """Find out about phones that no longer have Lately, and stop sending to them."""
     now = time.time()
     ready = [w for w in _waiting if w[0] <= now][:1000]
     if not ready:

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { AppleMark, GoogleMark } from '@/components/icons';
 import { Notice, Tap } from '@/components/ui';
 import { createAccount, signInWithApple, signInWithGoogle, signInWithPassword, type FieldError, type SignInResult } from '@/lib/auth';
@@ -15,12 +15,12 @@ import { palette } from '@/lib/theme';
 type Field = 'name' | 'email' | 'password';
 type Wrong = Partial<Record<Field, boolean>>;
 
-const DADO = 236;
+const NICO = 236;
 const RED = '#B3261E';
 
 /**
  * "Welcome back" and "Nice to meet you", as designed: email and password,
- * Apple and Google, and a link between the two. Dado watches you type, gasps
+ * Apple and Google, and a link between the two. Nico watches you type, gasps
  * and covers its eyes for the password, and peeks when you tap Show.
  */
 export default function SignInScreen() {
@@ -35,7 +35,7 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const stage = useState(() => new Animated.Value(1))[0];
-  const room = useRef(DADO);
+  const room = useRef(NICO);
   const field = useRef<Field | null>(null);
   const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const nameInput = useRef<TextInputInstance>(null);
@@ -56,10 +56,10 @@ export default function SignInScreen() {
     return () => { shown.remove(); hidden.remove(); };
   }, []);
 
-  // Dado fills the room between the title and the form (smaller on sign-up,
+  // Nico fills the room between the title and the form (smaller on sign-up,
   // as designed), and shrinks further when the keyboard takes space.
   const fit = (to = room.current, isSignup = signup) => Animated.spring(stage, {
-    toValue: Math.max(0.3, Math.min(isSignup ? 0.8 : 1, to / DADO)), useNativeDriver: true, speed: 14, bounciness: 4,
+    toValue: Math.max(0.3, Math.min(isSignup ? 0.8 : 1, to / NICO)), useNativeDriver: true, speed: 14, bounciness: 4,
   }).start();
 
   function clear(key: Field) {
@@ -186,7 +186,7 @@ export default function SignInScreen() {
 
         <View style={styles.stage} onLayout={(e) => { room.current = e.nativeEvent.layout.height; fit(); }}>
           <Animated.View style={{ transform: [{ scale: stage }] }}>
-            <Dado size={DADO} />
+            <Nico size={NICO} />
           </Animated.View>
         </View>
 

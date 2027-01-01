@@ -66,7 +66,7 @@ async def connect_google_with_code(input_data: GoogleCodeInput, user: AuthUser =
     """Google sign-in from the app or website: trade the code, then add the account."""
     tokens = await acct.exchange_code(input_data.code, input_data.code_verifier, input_data.redirect_uri, input_data.client_id)
     if "https://www.googleapis.com/auth/calendar" not in tokens.get("scope", ""):
-        raise HTTPException(status_code=400, detail="Cal needs calendar access. Connect again and leave the calendar box ticked.")
+        raise HTTPException(status_code=400, detail="Lately needs calendar access. Connect again and leave the calendar box ticked.")
     account = await acct.save_google_account(user, tokens["access_token"], tokens.get("refresh_token"),
                                              tokens.get("expires_in"), input_data.client_id, input_data.label)
     return {"account_id": account["id"], **await accounts_payload(user)}

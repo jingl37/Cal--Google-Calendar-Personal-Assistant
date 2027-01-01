@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: cal-api
+    name: lately-api
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt

@@ -1,4 +1,4 @@
-"""Habits Dado notices in the calendar, such as "Gym on Tuesdays, around 6 PM".
+"""Habits Nico notices in the calendar, such as "Gym on Tuesdays, around 6 PM".
 
 They are worked out from the last weeks of events by plain rules, with no AI
 call and nothing extra stored, so a habit fades by itself once it stops. Only
@@ -21,7 +21,7 @@ from private import without
 from routes.events import agenda_items
 from supabase_store import AuthUser, rest
 
-log = logging.getLogger("cal.habits")
+log = logging.getLogger("lately.habits")
 
 LOOK_BACK = timedelta(days=54)  # what the synced store can answer
 RECENT = timedelta(days=21)
@@ -144,7 +144,7 @@ async def _forgotten(user: AuthUser) -> set[str]:
 
 
 async def habits_of(user: AuthUser, timezone: str, fresh: bool = False) -> list[dict]:
-    """This person's habits, without the ones they asked Dado to forget."""
+    """This person's habits, without the ones they asked Nico to forget."""
     kept = _cache.get((user.id, timezone))
     if kept and not fresh and clock.time() - kept[0] < REMEMBER:
         found = kept[1]

@@ -1,4 +1,4 @@
-"""What Dado knows: remembered facts and noticed habits, each one forgettable."""
+"""What Nico knows: remembered facts and noticed habits, each one forgettable."""
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -34,6 +34,6 @@ async def forget(fact_id: str, user: AuthUser = Depends(current_user)):
     facts = (await get_profile(user)).get("facts") or []
     kept = [fact for fact in facts if store.fact_id(fact) != fact_id]
     if len(kept) == len(facts):
-        raise HTTPException(status_code=404, detail="Dado already forgot that.")
+        raise HTTPException(status_code=404, detail="Nico already forgot that.")
     await save_profile(user, {"facts": kept})
     return {"forgotten": True, "action_id": None}

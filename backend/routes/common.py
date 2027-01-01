@@ -53,7 +53,7 @@ def google_item(event: dict, timezone: str) -> dict:
 
 
 def store_item(row: dict, color: str = "#7C6CF2", calendar: dict | None = None, account: dict | None = None) -> dict:
-    """A stored event in the agenda shape: Cal's own, or a copy from Google or an iPhone."""
+    """A stored event in the agenda shape: Lately's own, or a copy from Google or an iPhone."""
     source = {"type": "cal", "calendarId": row["calendar_id"], "writable": True}
     if calendar and account:
         google = account["provider"] == "google"

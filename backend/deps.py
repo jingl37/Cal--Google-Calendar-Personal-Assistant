@@ -8,7 +8,7 @@ from supabase_store import AuthUser, current_user
 
 
 async def any_calendar_user(user: AuthUser = Depends(current_user)) -> AuthUser:
-    """Bind whatever Google accounts work. Fine to have none (Cal-only use)."""
+    """Bind whatever Google accounts work. Fine to have none (Lately-only use)."""
     accounts, target = await bound_google_accounts(user)
     set_calendar_accounts(accounts, target)
     start_recording()

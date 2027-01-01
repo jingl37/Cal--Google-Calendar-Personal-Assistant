@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { useToday } from '@/lib/today';
 
-/** The website has no opening screen. Its tab icon shows today's Dado instead. */
+/** The website has no opening screen. Its tab icon shows today's Nico instead. */
 export function Opening({ ready }: { ready: boolean }) {
   const day = useToday().getDate();
 

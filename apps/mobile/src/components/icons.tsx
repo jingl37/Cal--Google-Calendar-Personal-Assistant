@@ -2,7 +2,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { palette } from '@/lib/theme';
 
-// Line icons from the Dado design (24 px grid, round caps).
+// Line icons from the Nico design (24 px grid, round caps).
 const PATHS = {
   sidebar: 'M6.5 4.5h11a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3zM9.5 4.5v15',
   home: 'M4 11l8-6.5 8 6.5v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9.5 20v-5.5h5V20',

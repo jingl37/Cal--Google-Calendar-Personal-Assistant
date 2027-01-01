@@ -60,7 +60,7 @@ def test_outside_change_waits_for_a_yes(client, connect):
     event = mine.add(CAL, "Lecture", at(15), at(16))
     agenda(client)
     mine.change(CAL, event, start={"dateTime": at(18)}, end={"dateTime": at(19)})
-    assert agenda(client)[0]["start"] == at(15)  # Cal's copy waits
+    assert agenda(client)[0]["start"] == at(15)  # Lately's copy waits
     mine.change(CAL, event, start={"dateTime": at(20)}, end={"dateTime": at(21)})
     agenda(client)
     [card] = cards(client)  # the newer change updates the same card
@@ -162,7 +162,7 @@ def test_sync_trouble_falls_back_to_google(client, connect, monkeypatch):
     assert [i["title"] for i in agenda(client)] == ["Lecture"]
 
 
-# --- Cal's own events --------------------------------------------------------
+# --- Lately's own events --------------------------------------------------------
 
 def test_cal_only_events_count_as_clashes(client):
     event = {"title": "Read", "start": at(20), "end": at(21), "timezone": "UTC"}
@@ -282,9 +282,9 @@ def test_google_push_notice_syncs_and_needs_our_token(client, connect, monkeypat
     assert len(mine.watched) == 1  # not watched twice
 
 
-# --- Dado's tools ------------------------------------------------------------
+# --- Nico's tools ------------------------------------------------------------
 
-def test_dado_works_with_every_kind_of_event(client, connect, monkeypatch):
+def test_nico_works_with_every_kind_of_event(client, connect, monkeypatch):
     import llm
     import routes.chat as chat
 
@@ -341,7 +341,7 @@ def test_a_timed_to_do_counts_as_a_clash(client):
     assert client.post("/api/events", json=late).status_code == 200
 
 
-def test_dado_reads_an_attached_photo(client, db, monkeypatch):
+def test_nico_reads_an_attached_photo(client, db, monkeypatch):
     import llm
     import routes.chat as chat
 

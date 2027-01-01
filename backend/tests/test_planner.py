@@ -125,7 +125,7 @@ def test_a_close_deadline_asks_first(client, db, place):
     assert "Block" in made["ask"]["body"]
     client.get("/api/home", params={"timezone": "UTC"})
     assert len(client.get("/api/inbox").json()["items"]) == 1  # the app's own check doesn't add a second card
-    # Something lands on the proposed time first: Cal offers another.
+    # Something lands on the proposed time first: Lately offers another.
     card = client.get("/api/inbox").json()["items"][0]
     block = card["payload"]["proposed_blocks"][0]
     client.post("/api/events", json={"title": "Dentist", **block, "timezone": "UTC", "confirmed": True})
@@ -144,7 +144,7 @@ def test_quick_to_dos_are_left_alone(client, db):
     assert db.rows("inbox_items") == [] and blocks(db) == []
 
 
-def test_dado_blocks_time_and_asks_when_close(client, db, connect):
+def test_nico_blocks_time_and_asks_when_close(client, db, connect):
     import anyio
     import calendar_assist
     calendar_assist.set_calendar_accounts([], None)

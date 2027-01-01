@@ -9,15 +9,15 @@ import { useToday } from '@/lib/today';
 
 import { BAR_COLS, BAR_CROP, BAR_FEET, BAR_PLACES, BAR_ROWS } from './bar-dance';
 import { brain } from './brain';
-import { PageNumber } from './dado';
+import { PageNumber } from './nico';
 import { PLACES, type Place } from './page-number';
 
-const SHEET = require('../../../assets/dado/blank/bar-sit.webp');
+const SHEET = require('../../../assets/nico/blank/bar-sit.webp');
 const SCALE = 0.28;
 const [CX, CY, CW, CH] = BAR_CROP;
 const W = CW * SCALE;
 const H = (BAR_FEET - CY) * SCALE;
-/** How far Dado is pushed down behind the bar, in points. */
+/** How far Nico is pushed down behind the bar, in points. */
 const GONE = 86;
 /** Sitting, the feet hang this far over the bar's edge. */
 const OVER = 12;
@@ -29,13 +29,13 @@ const LOOKS = 48;
 const SIT_DOWN = 63;
 const SIT_DOWN_FRAMES = 9;
 
-// Dado comes in with a few hops along the bar. Each is one sway, facing right.
+// Nico comes in with a few hops along the bar. Each is one sway, facing right.
 const HOPS = 3;
 const HOP_FROM = 12;
 const HOP_FRAMES = 12;
 const LEAP = 9;
 
-// What Dado is up to. A dance can start with the hops to its spot on the right.
+// What Nico is up to. A dance can start with the hops to its spot on the right.
 const HIDE = 1;
 const DANCE = 2;
 const SITTING = 3;
@@ -49,15 +49,15 @@ const DANCE_ONCE: Order = { kind: DANCE, from: 0, frames: LOOP };
 const ARRIVE: Order = { kind: DANCE, from: 0, frames: LOOP, hops: HOPS };
 
 /**
- * Dado on the phone's tab bar: pops up from behind it, hops along to the
+ * Nico on the phone's tab bar: pops up from behind it, hops along to the
  * right, dances, then sits on its edge and dances again now and then. Tap to talk. `away` is for Home,
- * where Dado is out on the page.
+ * where Nico is out on the page.
  */
-export function BarDado({ tab, away, reacting, bottom, onPress }: {
+export function BarNico({ tab, away, reacting, bottom, onPress }: {
   tab: string; away: boolean; reacting: boolean; /** The top edge of the bar, from the bottom of the screen. */ bottom: number; onPress: () => void;
 }) {
   const { width } = useWindowDimensions();
-  // As far right as the bar's top is still flat under Dado.
+  // As far right as the bar's top is still flat under Nico.
   const center = width - 72;
   const start = Math.round(width * 0.36) - center;
   const today = useToday();
@@ -129,7 +129,7 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
     leap.value = 0;
     const to = kind === HIDE ? GONE : 0;
     if (kind === DANCE) {
-      // The dance starts once Dado is up on the bar.
+      // The dance starts once Nico is up on the bar.
       const exact = Math.max(0, (t - 200) / FRAME_MS);
       const n = Math.floor(exact) - (doing.get().hops ?? 0) * HOP_FRAMES;
       if (n < 0) {
@@ -172,7 +172,7 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
       if (at) place.value = at;
     }
 
-    // Cut short, Dado slides the rest of the way.
+    // Cut short, Nico slides the rest of the way.
     if (!hopping && kind !== HIDE) along.value = still.value ? 0 : along.value * Math.max(0, 1 - dt * 9);
     const seat = show >= SIT_DOWN ? (show - SIT_DOWN + 1) / SIT_DOWN_FRAMES : show >= LOOKS ? 1 : 0;
     seated.value = seat;
@@ -188,14 +188,14 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
       down.value = to;
       speed.value = 0;
     } else {
-      // A spring, so Dado pops up with a bounce.
+      // A spring, so Nico pops up with a bounce.
       speed.value += ((to - down.value) * 380 - speed.value * (kind === HIDE ? 34 : 21)) * dt;
       down.value = Math.min(GONE, down.value + speed.value * dt);
       if (down.value >= GONE) speed.value = 0;
     }
   });
 
-  // Hidden, Dado is cut off at the bar's top edge. Up on the bar, the feet may come over it.
+  // Hidden, Nico is cut off at the bar's top edge. Up on the bar, the feet may come over it.
   const clip = useAnimatedStyle(() => ({
     transform: [{ translateX: along.value }, { translateY: OVER * Math.max(0, Math.min(1, 1 - down.value / 9)) }],
   }));
@@ -234,7 +234,7 @@ export function BarDado({ tab, away, reacting, bottom, onPress }: {
       </Animated.View>
       {away ? null : (
         <Animated.View style={[styles.touch, { left: center - 36, bottom }, spot]}>
-          <Tap onPress={onPress} label="Talk to Dado" hint="Opens the chat" style={styles.tap}>{null}</Tap>
+          <Tap onPress={onPress} label="Talk to Nico" hint="Opens the chat" style={styles.tap}>{null}</Tap>
         </Animated.View>
       )}
     </>

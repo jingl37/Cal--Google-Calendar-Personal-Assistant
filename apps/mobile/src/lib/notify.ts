@@ -101,7 +101,7 @@ export async function syncReminders(profile: Profile, tasks: TaskItem[]) {
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: Math.floor(at / 60), minute: at % 60 },
   });
 
-  if (!serverSendsBrief) await daily(brief, 'Good morning!', 'Dado has your day ready.', '/');
+  if (!serverSendsBrief) await daily(brief, 'Good morning!', 'Nico has your day ready.', '/');
   await daily(checkIn, 'Did you finish?', 'Check off today\u2019s to-dos or move the rest to tomorrow.', '/todo');
 
   const now = Date.now();

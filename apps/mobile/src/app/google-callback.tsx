@@ -2,7 +2,7 @@ import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
-import { Dado } from '@/components/dado/dado';
+import { Nico } from '@/components/nico/nico';
 import { Button } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { palette, type } from '@/lib/theme';
@@ -27,7 +27,7 @@ export default function GoogleCallback() {
   if (Platform.OS !== 'web') return <Redirect href="/" />;
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, backgroundColor: palette.background }}>
-      <Dado size={180} mood={problem ? 'nope' : 'jump'} />
+      <Nico size={180} mood={problem ? 'nope' : 'jump'} />
       <Text role={problem ? 'alert' : undefined} style={[type.heading, { color: palette.text, textAlign: 'center', maxWidth: 420 }]}>
         {problem ?? 'Connecting your calendar\u2026'}
       </Text>

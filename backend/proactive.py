@@ -185,7 +185,7 @@ def deadlines_at_risk(tasks: list[dict], items: list[dict], now: datetime, timez
 
     Only to-dos the person committed to or gave a length count: "buy milk"
     needs a reminder, not a block. Each result carries proposed blocks, and
-    Cal asks before adding them.
+    Lately asks before adding them.
     """
     zone = ZoneInfo(timezone)
     risks = []
@@ -252,10 +252,10 @@ def brief_line(brief: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Dado's moment: what the mascot on Home is doing right now
+# Nico's moment: what the mascot on Home is doing right now
 # ---------------------------------------------------------------------------
 
-# Poses match the Dado sprite sheets in the app (apps/mobile/src/components/dado).
+# Poses match the Nico sprite sheets in the app (apps/mobile/src/components/nico).
 READY_BEFORE = timedelta(minutes=15)
 LEAVE_BEFORE = timedelta(minutes=10)
 WIND_DOWN = timedelta(hours=1)
@@ -285,9 +285,9 @@ def clock_label(moment: datetime) -> str:
     return moment.strftime("%-I:%M")
 
 
-def dado_moment(items: list[dict], tasks: list[dict], now: datetime, timezone: str, name: str = "",
+def nico_moment(items: list[dict], tasks: list[dict], now: datetime, timezone: str, name: str = "",
                 quiet_start: str | None = None, quiet_end: str | None = None) -> dict:
-    """Pick Dado's pose and line for Home, by plain rules (first match wins).
+    """Pick Nico's pose and line for Home, by plain rules (first match wins).
 
     Quiet hours: asleep. The hour before: drowsy. A double booking today:
     clash. In an event: focus (keeps quiet). Leaving for an event with a

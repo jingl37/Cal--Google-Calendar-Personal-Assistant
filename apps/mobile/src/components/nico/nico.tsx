@@ -9,7 +9,7 @@ import { DIGIT_HEIGHT, DIGITS, PLACES, type Place } from './page-number';
 
 import { useToday } from '@/lib/today';
 
-// Each sheet keeps the part of a 480 px render cell that Dado covers in it
+// Each sheet keeps the part of a 480 px render cell that Nico covers in it
 // (crop = [x, y, w, h] on that 480 px grid, whatever the file's resolution).
 type Sheet = { source: number; cols: number; rows: number; crop: readonly [number, number, number, number] };
 // An open page keeps a picture until its path changes, so give a redrawn sheet a new one.
@@ -18,22 +18,22 @@ const OLD_CROP = [12, 50, 428, 384] as const;
 
 // Small sheets: enough for the corner button and the chat header.
 const SMALL = {
-  gaze: { source: require('../../../assets/dado/blank/gaze.webp'), cols: 9, rows: 7, crop: OLD_CROP },
-  expr: [{ source: require('../../../assets/dado/blank/expr.webp'), cols: 8, rows: 8, crop: OLD_CROP }],
-  react: { source: require('../../../assets/dado/blank/react.webp'), cols: 6, rows: 4, crop: OLD_CROP },
+  gaze: { source: require('../../../assets/nico/blank/gaze.webp'), cols: 9, rows: 7, crop: OLD_CROP },
+  expr: [{ source: require('../../../assets/nico/blank/expr.webp'), cols: 8, rows: 8, crop: OLD_CROP }],
+  react: { source: require('../../../assets/nico/blank/react.webp'), cols: 6, rows: 4, crop: OLD_CROP },
 };
-// Sharp sheets, rendered at 960 px (see cube/hd.py), for a big Dado. Each
+// Sharp sheets, rendered at 960 px (see cube/hd.py), for a big Nico. Each
 // expression is its own file so only the one on screen is decoded.
 const HD_EXPR = [8, 50, 432, 384] as const;
 const HD = {
-  gaze: { source: require('../../../assets/dado/blank/hd/gaze.webp'), cols: 9, rows: 7, crop: [8, 114, 394, 312] as const },
+  gaze: { source: require('../../../assets/nico/blank/hd/gaze.webp'), cols: 9, rows: 7, crop: [8, 114, 394, 312] as const },
   expr: [
-    require('../../../assets/dado/blank/hd/expr-0.webp'), require('../../../assets/dado/blank/hd/expr-1.webp'),
-    require('../../../assets/dado/blank/hd/expr-2.webp'), require('../../../assets/dado/blank/hd/expr-3.webp'),
-    require('../../../assets/dado/blank/hd/expr-4.webp'), require('../../../assets/dado/blank/hd/expr-5.webp'),
-    require('../../../assets/dado/blank/hd/expr-6.webp'), require('../../../assets/dado/blank/hd/expr-7.webp'),
+    require('../../../assets/nico/blank/hd/expr-0.webp'), require('../../../assets/nico/blank/hd/expr-1.webp'),
+    require('../../../assets/nico/blank/hd/expr-2.webp'), require('../../../assets/nico/blank/hd/expr-3.webp'),
+    require('../../../assets/nico/blank/hd/expr-4.webp'), require('../../../assets/nico/blank/hd/expr-5.webp'),
+    require('../../../assets/nico/blank/hd/expr-6.webp'), require('../../../assets/nico/blank/hd/expr-7.webp'),
   ].map((source) => ({ source, cols: 8, rows: 1, crop: HD_EXPR })),
-  react: { source: require('../../../assets/dado/blank/hd/react.webp'), cols: 6, rows: 4, crop: [10, 100, 420, 328] as const },
+  react: { source: require('../../../assets/nico/blank/hd/react.webp'), cols: 6, rows: 4, crop: [10, 100, 420, 328] as const },
 };
 /** From this size up the small sheets would be stretched and look soft. */
 const HD_FROM = 120;
@@ -47,12 +47,12 @@ const NUMBER = { width: 90, height: 60, gap: 5 };
 const NEW_DAY = { row: POSES.newday[0], flipped: 4 };
 
 /**
- * Dado, the yellow calendar cube. `size` matches the design's box (Home uses
+ * Nico, the yellow calendar cube. `size` matches the design's box (Home uses
  * 350, the corner button 64). `mood` is its resting pose; reactions played
  * on the brain take over for a moment. `reacting` plays the page-flip peek
- * used when you tap Dado to talk.
+ * used when you tap Nico to talk.
  */
-export function Dado({ size, mood = null, reacting = false, style }: {
+export function Nico({ size, mood = null, reacting = false, style }: {
   size: number;
   /** A pose, or 'screen' to follow whatever the visible screen asks for. */
   mood?: Pose | null | 'screen';
@@ -74,7 +74,7 @@ export function Dado({ size, mood = null, reacting = false, style }: {
   const fr = frame(set.react);
 
   // With the sharp sheets, the expression on screen is one file: which one is
-  // loaded, and which one Dado has asked for.
+  // loaded, and which one Nico has asked for.
   const [exprFile, setExprFile] = useState(0);
   const exprReady = useRef(hd ? -1 : 0);
   const exprWanted = useRef(0);
@@ -242,7 +242,7 @@ export function Dado({ size, mood = null, reacting = false, style }: {
   );
 }
 
-/** A day of the month lying on Dado's page, tilted and bent along with it. */
+/** A day of the month lying on Nico's page, tilted and bent along with it. */
 export function PageNumber({ day, yesterday = false, place, old, scale, ox, oy }: {
   day: number; yesterday?: boolean; place: SharedValue<Place>; old: SharedValue<boolean>; scale: number; ox: number; oy: number;
 }) {

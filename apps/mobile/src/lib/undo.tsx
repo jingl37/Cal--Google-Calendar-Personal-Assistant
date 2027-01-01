@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
+import { brain } from '@/components/nico/brain';
 
 import { api } from './api';
 import { useLayout } from './layout';
@@ -23,7 +23,7 @@ const ToastContext = createContext<ToastApi>({ toast: () => {}, offerUndo: () =>
 const VISIBLE_MS = 5000;
 
 /**
- * Every change Cal makes comes with Undo (direct asks run right
+ * Every change Lately makes comes with Undo (direct asks run right
  * away, and Undo is the safety net instead of "are you sure?").
  */
 export function UndoProvider({ children }: { children: ReactNode }) {

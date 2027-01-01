@@ -1,12 +1,12 @@
-# Cal for iPhone
+# Lately for iPhone
 
-Expo (SDK 58) app in the "fresh greens, yellow Dado" design: Chat (Dado's
-home), To-do, Calendar and Me tabs, a full-screen chat with Dado, and an
+Expo (SDK 58) app in the "fresh greens, yellow Nico" design: Chat (Nico's
+home), To-do, Calendar and Me tabs, a full-screen chat with Nico, and an
 Inbox sheet. It talks to the FastAPI backend in `../../backend`.
 
-Dado lives in `src/components/dado`: three sprite sheets in `assets/dado`
+Nico lives in `src/components/nico`: three sprite sheets in `assets/nico`
 (gaze, expressions, tap reaction) and a small "brain" that picks the pose.
-Home asks `/api/home` every minute for Dado's mood (asleep in quiet hours,
+Home asks `/api/home` every minute for Nico's mood (asleep in quiet hours,
 ready before an event, quiet during one, happy when every to-do is done).
 
 ## Run it

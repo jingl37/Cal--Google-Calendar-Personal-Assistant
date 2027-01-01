@@ -1202,7 +1202,7 @@ button {
   }
 }
 
-/* Compact navigation rail; pressing the Cal mark expands it. */
+/* Compact navigation rail; pressing the Lately mark expands it. */
 @media (min-width: 761px) {
   .sidebar {
     width: 74px;

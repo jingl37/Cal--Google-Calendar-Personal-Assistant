@@ -21,7 +21,7 @@ def at(hours):
 
 @pytest.fixture
 def expo(client, db, monkeypatch):
-    """Expo's push service, and a phone that has Cal."""
+    """Expo's push service, and a phone that has Lately."""
     sent = []
 
     async def post(path, body):
@@ -46,7 +46,7 @@ def test_a_clash_made_in_google_buzzes_once(client, connect, expo):
     lab = mine.add(CAL, "Lab", at(8), at(9))
     look()
     assert expo == []
-    # Someone moves Lab onto Lecture. Cal's copy waits for a yes, the alert doesn't.
+    # Someone moves Lab onto Lecture. Lately's copy waits for a yes, the alert doesn't.
     mine.change(CAL, lab, start={"dateTime": at(4)}, end={"dateTime": at(5)})
     look()
     look()

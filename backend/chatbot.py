@@ -1,4 +1,4 @@
-"""Cal API entry point.
+"""Lately API entry point.
 
 Render starts this with `uvicorn chatbot:app`. Each area of the API lives in
 its own module under routes/.
@@ -26,7 +26,7 @@ async def lifespan(_app: FastAPI):
         worker.cancel()
 
 
-app = FastAPI(title="Cal API", lifespan=lifespan)
+app = FastAPI(title="Lately API", lifespan=lifespan)
 
 # Let the local Vite app and the deployed frontend call this API. The iPhone
 # app is not a browser, so CORS doesn't apply to it.

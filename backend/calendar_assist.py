@@ -33,7 +33,7 @@ class BoundAccount:
     credentials: object
     label: str = ""
     color: str = "#7C6CF2"
-    # Calendars as stored in Cal (external_id, name, color, access_role,
+    # Calendars as stored in Lately (external_id, name, color, access_role,
     # visible). None means "not synced yet": ask Google for the list.
     calendars: list[dict] | None = None
     _service: object = field(default=None, repr=False)
@@ -60,7 +60,7 @@ ACTION_SINK: ContextVar[list | None] = ContextVar("calendar_action_sink", defaul
 def set_calendar_accounts(accounts: list[BoundAccount], default_target: WriteTarget | None = None):
     """Bind one signed-in user's accounts to the current request context.
 
-    No default target means new events stay in Cal only.
+    No default target means new events stay in Lately only.
     """
     CURRENT_ACCOUNTS.set(tuple(accounts))
     DEFAULT_TARGET.set(default_target)
@@ -116,7 +116,7 @@ def get_calendar_service(account_id: str | None = None):
 
 
 def discover_calendars(service) -> list[dict]:
-    """Every calendar on one Google account that Cal should read.
+    """Every calendar on one Google account that Lately should read.
 
     The sidebar "selected" checkbox is deliberately ignored: un-ticking a
     calendar in Google's UI is about decluttering that view. Calendars the
@@ -155,7 +155,7 @@ def readable_calendars(account: BoundAccount) -> list[dict]:
 def list_events_in_window(start_iso: str, end_iso: str, single_events: bool = True, skip: frozenset = frozenset()):
     """Collect events across every visible calendar, tagged with their source.
 
-    `skip` holds (account id, calendar id) pairs already read from Cal's store.
+    `skip` holds (account id, calendar id) pairs already read from Lately's store.
     """
     collected = []
     for account in bound_accounts():
@@ -190,7 +190,7 @@ def list_events_in_window(start_iso: str, end_iso: str, single_events: bool = Tr
 
 
 def _strip_tags(event: dict) -> dict:
-    """Remove the fields Cal adds before sending an event back to Google."""
+    """Remove the fields Lately adds before sending an event back to Google."""
     return {key: value for key, value in event.items()
             if key not in ("calendarId", "accountId", "accessRole", "calendarName", "color", "accountLabel")}
 
@@ -208,7 +208,7 @@ def replace_event(event: dict, changes: dict, summary_label: str | None = None) 
     """Apply changes to an event fetched by list_events_in_window."""
     account_id, calendar_id = event["accountId"], event["calendarId"]
     if event.get("accessRole") not in WRITABLE_ROLES:
-        raise PermissionError(f'"{event.get("summary", "That event")}" is on a read-only calendar, so Cal can\'t change it.')
+        raise PermissionError(f'"{event.get("summary", "That event")}" is on a read-only calendar, so Lately can\'t change it.')
     before = _strip_tags(event)
     body = {**before, **changes}
     saved = get_calendar_service(account_id).events().update(calendarId=calendar_id, eventId=event["id"], body=body).execute()
@@ -220,7 +220,7 @@ def replace_event(event: dict, changes: dict, summary_label: str | None = None) 
 def remove_event(event: dict, summary_label: str | None = None) -> None:
     account_id, calendar_id = event["accountId"], event["calendarId"]
     if event.get("accessRole") not in WRITABLE_ROLES:
-        raise PermissionError(f'"{event.get("summary", "That event")}" is on a read-only calendar, so Cal can\'t delete it.')
+        raise PermissionError(f'"{event.get("summary", "That event")}" is on a read-only calendar, so Lately can\'t delete it.')
     try:
         get_calendar_service(account_id).events().delete(calendarId=calendar_id, eventId=event["id"]).execute()
     except HttpError as exc:

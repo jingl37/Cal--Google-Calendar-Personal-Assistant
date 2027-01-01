@@ -41,9 +41,9 @@ async def get_brief(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(a
 
 @router.get("/api/home")
 async def get_home(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(any_calendar_user)):
-    """Everything the Home screen shows: Dado's pose and line, and its bubbles.
+    """Everything the Home screen shows: Nico's pose and line, and its bubbles.
 
-    The app asks again every minute, so Dado wakes up, perks up before an
+    The app asks again every minute, so Nico wakes up, perks up before an
     event and keeps quiet during one without the app knowing the rules.
     """
     zone = zone_for(timezone)
@@ -56,7 +56,7 @@ async def get_home(timezone: str = DEFAULT_TIMEZONE, user: AuthUser = Depends(an
     name = profile.get("display_name") or ""
     brief = proactive.build_brief(items, open_tasks, now, timezone, name, proactive.work_hours(profile))
     await raise_alerts(user, brief["conflicts"], brief["deadlines_at_risk"], now, timezone)
-    moment = proactive.dado_moment(items, day_tasks, now, timezone, name,
+    moment = proactive.nico_moment(items, day_tasks, now, timezone, name,
                                    profile.get("quiet_start"), profile.get("quiet_end"))
     pending = await store.list_inbox(user)
     return {

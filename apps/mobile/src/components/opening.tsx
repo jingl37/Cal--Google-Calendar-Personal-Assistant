@@ -3,7 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 
-import { DAYS } from '@/components/dado/days';
+import { DAYS } from '@/components/nico/days';
 import { palette } from '@/lib/theme';
 import { useToday } from '@/lib/today';
 
@@ -13,7 +13,7 @@ const SIZE = 160;
 const SHOW_MS = 700;
 
 /**
- * The opening screen with today's Dado. Phones only allow one fixed splash
+ * The opening screen with today's Nico. Phones only allow one fixed splash
  * picture, so that one has a heart on the page and this takes over from it.
  */
 export function Opening({ ready }: { ready: boolean }) {

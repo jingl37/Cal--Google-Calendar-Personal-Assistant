@@ -9,7 +9,7 @@ import { haptic } from '@/lib/haptics';
 import { useLayout, VP } from '@/lib/layout';
 import { palette, radius, shadow, space, type } from '@/lib/theme';
 
-/** Room for the tab bar and Dado standing on it. */
+/** Room for the tab bar and Nico standing on it. */
 export const TAB_BAR_SPACE = 176;
 
 /** A tab screen: cream background, big title, room for the floating tab bar. */

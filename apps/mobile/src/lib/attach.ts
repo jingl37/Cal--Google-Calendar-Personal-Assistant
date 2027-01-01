@@ -18,7 +18,7 @@ export async function pickAttachment(from: PickFrom): Promise<Picked | null> {
   }
   if (from === 'camera') {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) throw new Error('Dado needs the camera for this. Allow it in Settings, or choose a photo instead.');
+    if (!permission.granted) throw new Error('Nico needs the camera for this. Allow it in Settings, or choose a photo instead.');
   }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.85 };
   const shot = from === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);

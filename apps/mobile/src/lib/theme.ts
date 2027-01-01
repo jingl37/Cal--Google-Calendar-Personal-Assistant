@@ -1,4 +1,4 @@
-// "Fresh greens, yellow Dado". Light only: the cream and
+// "Fresh greens, yellow Nico". Light only: the cream and
 // lime palette is the brand, so the app keeps it in dark mode too.
 export const palette = {
   background: '#F0E8D2', // cream

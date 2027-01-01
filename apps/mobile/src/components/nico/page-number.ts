@@ -1,5 +1,5 @@
 /**
- * The number on Dado's page: where the page is in every frame, and the digits.
+ * The number on Nico's page: where the page is in every frame, and the digits.
  *
  * The sheets show an empty page. Each row below places a flat number on it as
  * [a, b, c, d, x, y]: a 2D transform plus the page's middle, on the 480 px

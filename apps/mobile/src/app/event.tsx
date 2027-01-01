@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
+import { brain } from '@/components/nico/brain';
 import { Icon } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, RoundButton, Toggle } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
@@ -195,10 +195,10 @@ export default function EventScreen() {
             {!editing && google && defaultCalendar ? (
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[type.body, { color: palette.text }]}>Only in Cal</Text>
+                  <Text style={[type.body, { color: palette.text }]}>Only in Lately</Text>
                   {onlyCal ? null : <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>{`Also goes to ${defaultCalendar.name}`}</Text>}
                 </View>
-                <Toggle label="Only in Cal" value={onlyCal} onChange={edit(setOnlyCal)} />
+                <Toggle label="Only in Lately" value={onlyCal} onChange={edit(setOnlyCal)} />
               </View>
             ) : null}
           </Card>

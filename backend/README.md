@@ -1,4 +1,4 @@
-# Cal backend
+# Lately backend
 
 FastAPI app. `chatbot.py` is the entry point (`uvicorn chatbot:app`); each
 area of the API lives in `routes/`.
@@ -7,7 +7,7 @@ area of the API lives in `routes/`.
 | --- | --- |
 | `accounts.py` | Connected Google accounts, encrypted tokens, calendar lists |
 | `calendar_assist.py` | Google Calendar reads/writes across every account; the agent's tools |
-| `store.py` | Cal's own tasks, events, inbox and the action log behind Undo |
+| `store.py` | Lately's own tasks, events, inbox and the action log behind Undo |
 | `proactive.py` | Plain rules for the morning brief, conflicts and deadlines at risk |
 | `guardrails.py` | Conflict and preference checks before a write |
 | `schedule_import.py` | Class-schedule image/PDF to weekly classes |

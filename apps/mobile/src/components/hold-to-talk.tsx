@@ -14,7 +14,7 @@ export function HoldToTalkButton({ state, onStart, onStop, size = 60 }: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={listening ? 'Listening. Let go to send.' : 'Hold to talk to Dado'}
+      accessibilityLabel={listening ? 'Listening. Let go to send.' : 'Hold to talk to Nico'}
       accessibilityHint="Press and hold while you speak"
       onPressIn={() => { Animated.spring(scale, { toValue: 1.12, useNativeDriver: true, speed: 30 }).start(); onStart(); }}
       onPressOut={() => { Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 30 }).start(); onStop(); }}
@@ -29,7 +29,7 @@ export function HoldToTalkButton({ state, onStart, onStop, size = 60 }: {
   );
 }
 
-/** What Dado is hearing while you hold, shown just above the composer. */
+/** What Nico is hearing while you hold, shown just above the composer. */
 export function ListeningPill({ state, heard }: { state: VoiceState; heard: string }) {
   if (state === 'idle') return null;
   return (

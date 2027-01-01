@@ -72,7 +72,7 @@ def test_memory_lists_and_forgets_habits(client, connect, db):
     assert len(known()) == 2
 
 
-def test_dado_hears_about_habits(client, connect, monkeypatch):
+def test_nico_hears_about_habits(client, connect, monkeypatch):
     import llm
     import routes.chat as chat
     past(connect(CAL, MINE), "Climbing")

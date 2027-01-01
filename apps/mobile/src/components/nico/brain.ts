@@ -1,9 +1,9 @@
 /**
- * Dado's shared brain: what it is doing (a pose) and where it is looking.
+ * Nico's shared brain: what it is doing (a pose) and where it is looking.
  *
- * Ported from the "Fresh greens, yellow Dado" design. Every Dado on screen
+ * Ported from the "Fresh greens, yellow Nico" design. Every Nico on screen
  * reads the same brain, so a reaction (happy when a to-do is checked off,
- * nope when something is undone) shows on whichever Dado is visible.
+ * nope when something is undone) shows on whichever Nico is visible.
  */
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
@@ -26,7 +26,7 @@ export const POSES: Record<Exclude<Pose, 'drowsy'>, [row: number, frame: number]
   jump: [2, -2],
 };
 
-/** What Dado watches: a text field as you type, a secret it hides from, or nothing. */
+/** What Nico watches: a text field as you type, a secret it hides from, or nothing. */
 export type Field = 'text' | 'secret' | 'think' | null;
 
 type Point = { x: number; y: number };
@@ -50,7 +50,7 @@ export const brain = {
   get point() { return state.point; },
   get pointAt() { return state.pointAt; },
   get still() { return state.still; },
-  /** The resting pose the current screen asks for (the corner Dado shows it). */
+  /** The resting pose the current screen asks for (the corner Nico shows it). */
   get screenMood() { return state.screenMood; },
   setScreenMood(pose: Pose | null) { state.screenMood = pose; },
 
@@ -80,7 +80,7 @@ export const brain = {
     state.pointAt = Date.now();
   },
 
-  /** Watch a field: Dado looks at the caret, covers its eyes for codes, or looks up to think. */
+  /** Watch a field: Nico looks at the caret, covers its eyes for codes, or looks up to think. */
   watch(field: Field, point?: Point) {
     state.field = field;
     if (point) {
@@ -90,7 +90,7 @@ export const brain = {
   },
 };
 
-/** While a screen is in focus, the corner Dado rests in this pose. */
+/** While a screen is in focus, the corner Nico rests in this pose. */
 export function useScreenMood(pose: Pose | null) {
   useFocusEffect(useCallback(() => {
     brain.setScreenMood(pose);

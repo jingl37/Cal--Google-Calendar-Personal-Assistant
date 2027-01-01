@@ -1,7 +1,7 @@
 import type { Place } from './page-number';
 
 /**
- * Dado on the tab bar, rendered from the 3D model with an empty page.
+ * Nico on the tab bar, rendered from the 3D model with an empty page.
  * Frames 0 to 23 sway with a hop and a kick, 24 to 41 jump with a full turn,
  * 42 to 47 land. 48 to 62 sit: five directions with open, half and closed eyes.
  * 63 to 71 hop down to sit.

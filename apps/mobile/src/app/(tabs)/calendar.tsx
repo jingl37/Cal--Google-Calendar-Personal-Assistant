@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { brain, useScreenMood } from '@/components/dado/brain';
+import { brain, useScreenMood } from '@/components/nico/brain';
 import { Icon } from '@/components/icons';
 import { Card, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
@@ -81,7 +81,7 @@ export default function CalendarScreen() {
   const rangeKey = `${isoDate(from)}:${rangeDays}`;
   const [phone, setPhone] = useState<{ key: string; events: EventItem[] | null }>({ key: '', events: null });
   useEffect(() => {
-    // Calendars on this phone (Apple Calendar) are read here, fresher than the copy Cal keeps.
+    // Calendars on this phone (Apple Calendar) are read here, fresher than the copy Lately keeps.
     let live = true;
     const [start, days] = rangeKey.split(':');
     const begin = new Date(`${start}T00:00:00`);
@@ -233,7 +233,7 @@ export default function CalendarScreen() {
               <>
                 <SheetRow icon={<Icon name="edit" />} label="Edit event" detail={open.repeats ? 'Changes only this one' : undefined}
                   onPress={() => { const e = open; setOpen(null); router.push({ pathname: '/event', params: { event: JSON.stringify(e) } }); }} />
-                <SheetRow icon={<Icon name="sparkle" />} label="Ask Dado to move it"
+                <SheetRow icon={<Icon name="sparkle" />} label="Ask Nico to move it"
                   onPress={() => { const t = open.title; setOpen(null); openChat({ prompt: `Move "${t}" on ${formatDay(selected)} to another good time.` }); }} />
               </>
             )}
@@ -257,7 +257,7 @@ export default function CalendarScreen() {
 
 function sourceLabel(event: EventItem): string {
   const s = event.source;
-  if (s.type === 'cal') return 'Cal';
+  if (s.type === 'cal') return 'Lately';
   if (s.type === 'device') return `${s.calendarName} · Apple Calendar (view only)`;
   return [s.accountLabel, s.calendarName].filter(Boolean).join(' · ') + (s.writable ? '' : ' (view only)');
 }

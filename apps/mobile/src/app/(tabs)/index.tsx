@@ -3,10 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { Icon } from '@/components/icons';
-import { useTalkToDado } from '@/components/tab-bar';
+import { useTalkToNico } from '@/components/tab-bar';
 import { RoundButton, Tap } from '@/components/ui';
 import { query } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
@@ -22,16 +22,16 @@ import { useHoldToTalk } from '@/lib/voice';
 const REFRESH_MS = 60_000;
 
 /**
- * Home is Dado's room. Dado's pose follows your day (asleep in quiet hours,
+ * Home is Nico's room. Nico's pose follows your day (asleep in quiet hours,
  * perking up before an event, quiet during one) and thought bubbles lead to
- * your to-dos, your next event and anything waiting for you. Tap Dado to talk.
+ * your to-dos, your next event and anything waiting for you. Tap Nico to talk.
  */
 export default function HomeScreen() {
   const { width, height, wide } = useLayout();
   const side = useSidebar();
   const home = useApi<Home>(`/api/home${query({ timezone: deviceTimeZone() })}`);
-  const { reacting, talk } = useTalkToDado();
-  // Hold Dado to talk: let go and the words go straight to the chat.
+  const { reacting, talk } = useTalkToNico();
+  // Hold Nico to talk: let go and the words go straight to the chat.
   const voice = useHoldToTalk((text) => openChat({ prompt: text }));
   const listening = voice.state !== 'idle';
   const { reload } = home;
@@ -83,14 +83,14 @@ export default function HomeScreen() {
           )}
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityLabel="Talk to Dado"
+        <Pressable accessibilityRole="button" accessibilityLabel="Talk to Nico"
           accessibilityHint="Tap to open the chat, or press and hold to say something"
           onPress={() => { if (!listening) talk({ hello }); }}
           onLongPress={() => { haptic.pick(); brain.play(['ready', 0]); voice.start(); }}
           onPressOut={() => { if (listening) { brain.rest(); voice.stop(); } }}
           delayLongPress={300}
           style={{ width: size, height: size, alignSelf: 'center', marginTop: height < 700 ? 78 : 96 }}>
-          <Dado size={size} mood={data?.mood ?? null} reacting={reacting} />
+          <Nico size={size} mood={data?.mood ?? null} reacting={reacting} />
         </Pressable>
 
         <View style={styles.footer}>
@@ -106,7 +106,7 @@ export default function HomeScreen() {
               <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={[styles.pill, tight, listening && { maxWidth: stageWidth - 60 }]}>
                 <Text style={styles.pillText} numberOfLines={2}>
                   {listening ? (voice.state === 'thinking' ? 'Got it\u2026' : voice.heard || 'I\u2019m listening\u2026')
-                    : voice.error ?? (home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me, or hold to talk')}
+                    : voice.error ?? (home.error ? 'I can\u2019t reach Lately' : data?.line ?? 'Tap me, or hold to talk')}
                 </Text>
                 <View style={[styles.dot, { left: '50%', marginLeft: -9, top: -9, width: 18, height: 18 }]} />
                 <View style={[styles.dot, { left: '50%', marginLeft: 1, top: -24, width: 10, height: 10 }]} />
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   bubble: { backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, ...shadow.float },
   bubbleText: { ...type.strong, fontWeight: '700', fontSize: 15, lineHeight: 19, color: palette.text, textAlign: 'center' },
   dot: { position: 'absolute', borderRadius: 18, backgroundColor: palette.surface },
-  // Centered under Dado.
+  // Centered under Nico.
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14, paddingHorizontal: 20, marginTop: 30 },
   pill: { height: 60, borderRadius: 30, paddingHorizontal: 24, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', ...shadow.float },
   pillTight: { paddingHorizontal: 15 },

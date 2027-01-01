@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { Icon } from '@/components/icons';
 import { Confirm, inputStyle, Notice, RoundButton, Tap } from '@/components/ui';
 import { api, ApiError, query } from '@/lib/api';
@@ -18,8 +18,8 @@ import { useUndo } from '@/lib/undo';
 type Fact = { id: string; fact: string; kind?: 'habit' | 'fact' };
 
 /**
- * What Dado knows: habits it noticed and facts from chats, each with Forget.
- * This page is the privacy promise, so nothing Dado remembers is hidden.
+ * What Nico knows: habits it noticed and facts from chats, each with Forget.
+ * This page is the privacy promise, so nothing Nico remembers is hidden.
  */
 export default function MemoryScreen() {
   const { toast } = useUndo();
@@ -88,17 +88,17 @@ export default function MemoryScreen() {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: palette.background }}>
       <View style={styles.header}>
         <RoundButton label="Back" onPress={() => goBack('/me')} size={48}><Icon name="back" size={24} /></RoundButton>
-        <Text accessibilityRole="header" style={[type.heading, { fontSize: 22, flex: 1, textAlign: 'center', color: palette.text }]}>What Dado knows</Text>
+        <Text accessibilityRole="header" style={[type.heading, { fontSize: 22, flex: 1, textAlign: 'center', color: palette.text }]}>What Nico knows</Text>
         <View style={{ width: 48 }} />
       </View>
       <ScrollView contentContainerStyle={[styles.body, wide && { maxWidth: 760 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
-          <Dado size={96} />
+          <Nico size={96} />
         </View>
 
         {(facts?.length ?? 0) > 6 && (
-          <TextInput value={search} onChangeText={setSearch} placeholder="Search what Dado knows" placeholderTextColor={palette.textMuted}
-            accessibilityLabel="Search what Dado knows" style={[inputStyle, { backgroundColor: palette.surface }]} />
+          <TextInput value={search} onChangeText={setSearch} placeholder="Search what Nico knows" placeholderTextColor={palette.textMuted}
+            accessibilityLabel="Search what Nico knows" style={[inputStyle, { backgroundColor: palette.surface }]} />
         )}
 
         {groups.length < 2 && <View style={styles.frame}>
@@ -107,8 +107,8 @@ export default function MemoryScreen() {
           {facts && facts.length === 0 ? (
             <View style={[styles.row, { flexDirection: 'column', alignItems: 'flex-start', gap: 10 }]}>
               <Text style={[type.strong, { color: palette.text }]}>Nothing yet</Text>
-              <Tap label="Chat with Dado" onPress={() => router.push('/chat')} style={styles.cta}>
-                <Text style={[type.strong, { color: palette.white }]}>Chat with Dado</Text>
+              <Tap label="Chat with Nico" onPress={() => router.push('/chat')} style={styles.cta}>
+                <Text style={[type.strong, { color: palette.white }]}>Chat with Nico</Text>
               </Tap>
             </View>
           ) : null}
@@ -127,7 +127,7 @@ export default function MemoryScreen() {
       </ScrollView>
 
       <Confirm visible={!!forgetting} title={`Forget \u201C${forgetting?.fact ?? ''}\u201D?`}
-        body="Dado stops using this for suggestions. This can't be undone." confirmLabel="Forget it"
+        body="Nico stops using this for suggestions. This can't be undone." confirmLabel="Forget it"
         onConfirm={() => forgetting && forget(forgetting)} onCancel={() => setForgetting(null)} />
     </SafeAreaView>
   );

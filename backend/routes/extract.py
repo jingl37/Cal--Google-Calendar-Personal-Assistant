@@ -67,7 +67,7 @@ async def extract(text: str = Form(""), file: UploadFile | None = File(None), ti
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="I couldn't make sense of that one. Try again, or add it by hand.") from exc
     except Exception as exc:  # the reason may quote the message, so it isn't passed on
-        raise HTTPException(status_code=503, detail="Cal is busy right now. Try again in a moment.") from exc
+        raise HTTPException(status_code=503, detail="Lately is busy right now. Try again in a moment.") from exc
 
     await load_user_facts(user)
     items, _ = await offer(user, plans, timezone)

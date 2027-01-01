@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { Icon, type IconName } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, RoundButton, Sheet, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -46,7 +46,7 @@ function dayList(days: string[]): string {
 }
 
 /**
- * Snap a timetable or syllabus and Dado turns it into weekly classes, exams
+ * Snap a timetable or syllabus and Nico turns it into weekly classes, exams
  * and due dates.
  * Nothing reaches your calendar until you have looked over the list and
  * tapped Add. Each one can be fixed or removed first.
@@ -191,7 +191,7 @@ export default function ImportScreen() {
         {(stage === 'pick' || stage === 'reading') && (
           <>
             <View style={{ alignItems: 'center', gap: 12 }}>
-              <Dado size={190} />
+              <Nico size={190} />
               {stage === 'reading' ? (
                 <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>{`Reading ${picked?.name ?? 'your schedule'}\u2026`}</Text>
               ) : null}
@@ -268,7 +268,7 @@ export default function ImportScreen() {
 
         {stage === 'done' && (
           <View style={{ alignItems: 'center', gap: 16 }}>
-            <Dado size={220} />
+            <Nico size={220} />
             <Text accessibilityRole="header" style={[type.title, { fontSize: 32, color: palette.text, textAlign: 'center' }]}>You&apos;re all set!</Text>
             <Text style={[type.body, { color: palette.textMuted, textAlign: 'center' }]}>
               {`Added ${added}.${deadlines.length ? ' Due dates are in your to-dos.' : ''}`}

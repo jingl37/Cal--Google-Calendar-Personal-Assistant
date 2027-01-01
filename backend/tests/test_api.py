@@ -164,7 +164,7 @@ def test_account_copied_from_old_table_gets_its_calendars(client, google, db):
     assert [(c["external_id"], c["is_default"]) for c in calendars] == [("sam@example.com", True)]
 
 
-def test_home_shows_dado_and_bubbles(client, connect, monkeypatch):
+def test_home_shows_nico_and_bubbles(client, connect, monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 

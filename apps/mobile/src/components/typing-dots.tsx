@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 
-import { brain } from '@/components/dado/brain';
+import { brain } from '@/components/nico/brain';
 import { palette } from '@/lib/theme';
 
 const HOP = 260;
 const DOTS = [0, 1, 2];
 
-/** Three dots that jump one after another while Dado thinks. */
+/** Three dots that jump one after another while Nico thinks. */
 export function TypingDots() {
   const [dots] = useState(() => DOTS.map(() => new Animated.Value(0)));
   useEffect(() => {
@@ -18,7 +18,7 @@ export function TypingDots() {
     return () => loop.stop();
   }, [dots]);
   return (
-    <View accessible role="status" accessibilityLabel="Dado is thinking" accessibilityLiveRegion="polite" style={styles.row}>
+    <View accessible role="status" accessibilityLabel="Nico is thinking" accessibilityLiveRegion="polite" style={styles.row}>
       {dots.map((y, i) => <Animated.View key={i} style={[styles.dot, { transform: [{ translateY: y }] }]} />)}
     </View>
   );

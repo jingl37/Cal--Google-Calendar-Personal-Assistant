@@ -141,7 +141,7 @@ class FakeGoogle:
         self.lists = []  # every events.list call's kind: "full", "changes" or "live"
         self.watched = []
 
-    # --- what other people do, outside Cal ---
+    # --- what other people do, outside Lately ---
     def add(self, calendar_id, summary, start, end, **extra):
         event_id = uuid.uuid4().hex[:12]
         kind = "dateTime" if "T" in start else "date"

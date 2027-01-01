@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, RefreshControl, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 
-import { brain, useScreenMood } from '@/components/dado/brain';
+import { brain, useScreenMood } from '@/components/nico/brain';
 import { Icon, taskIcon } from '@/components/icons';
 import { Button, Card, Chip, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';

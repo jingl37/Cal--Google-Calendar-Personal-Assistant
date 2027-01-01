@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { brain } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { Icon } from '@/components/icons';
 import { Button, Card, Notice, RoundButton } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -30,13 +30,13 @@ function moment(iso: string): string {
   return iso.length === 10 ? day : `${day}, ${formatTime(iso)}`;
 }
 
-/** "Was … Now …" for an event that moved outside Cal. */
+/** "Was … Now …" for an event that moved outside Lately. */
 function movedText(item: InboxItem): string | null {
   const { from, to } = item.payload as OutsideChange;
   return item.kind === 'outside_change' && from && to && from !== to ? `Was ${moment(from)}.\nNow ${moment(to)}.` : null;
 }
 
-/** A sheet of things Dado caught or noticed, waiting for your call. */
+/** A sheet of things Nico caught or noticed, waiting for your call. */
 export default function InboxSheet() {
   const { toast } = useUndo();
   const inbox = useApi<{ items: InboxItem[] }>('/api/inbox');
@@ -76,13 +76,13 @@ export default function InboxSheet() {
       {inbox.error ? <Notice tone="danger" text={inbox.error} /> : null}
       {inbox.data && items.length === 0 && (
         <View style={styles.empty}>
-          <Dado size={150} mood="happy" />
+          <Nico size={150} mood="happy" />
           <Text style={[type.heading, { color: palette.text }]}>All caught up</Text>
         </View>
       )}
       {items.map((item) => {
         const moved = movedText(item);
-        // Cal can't undo a change on a calendar it only reads, so there is nothing to decide.
+        // Lately can't undo a change on a calendar it only reads, so there is nothing to decide.
         const told = item.kind === 'conflict' || (item.kind === 'deadline_risk' && Array.isArray(item.payload.proposed_blocks) && !item.payload.proposed_blocks.length) || (item.kind === 'outside_change' && !!(item.payload as OutsideChange).applied);
         return (
         <Card key={item.id} style={{ gap: 6 }}>

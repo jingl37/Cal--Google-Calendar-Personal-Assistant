@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { brain, useScreenMood, type Pose } from '@/components/dado/brain';
+import { brain, useScreenMood, type Pose } from '@/components/nico/brain';
 import { AppleMark, GoogleMark, Icon, type IconName } from '@/components/icons';
 import { Card, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap, Toggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -88,9 +88,9 @@ export default function MeScreen() {
     if (on) {
       const ok = await connectDeviceCalendars();
       if (ok) { brain.play(['happy', 1400]); setOpen('phone'); sendDeviceEvents().catch(() => {}); }
-      else setProblem('Cal can\u2019t see your calendars. Allow it in Settings, then try again.');
+      else setProblem('Lately can\u2019t see your calendars. Allow it in Settings, then try again.');
     } else {
-      await disconnectDeviceCalendars().catch(() => setProblem('Cal couldn\u2019t remove its copy. Turn this on and off again when you\u2019re online.'));
+      await disconnectDeviceCalendars().catch(() => setProblem('Lately couldn\u2019t remove its copy. Turn this on and off again when you\u2019re online.'));
       brain.play(['nope', 0]);
     }
     phone.refresh();
@@ -103,7 +103,7 @@ export default function MeScreen() {
   // Apple calendars are switched on and off in their own card, on the phone they come from.
   const list = (accounts.data?.accounts ?? []).filter((a) => a.provider === 'google' || !deviceCalendarsSupported);
   const cal = accounts.data?.cal_calendar;
-  const choices = [...list.flatMap((a) => a.calendars).filter((c) => c.writable), ...(cal ? [{ ...cal, name: 'Only in Cal' }] : [])];
+  const choices = [...list.flatMap((a) => a.calendars).filter((c) => c.writable), ...(cal ? [{ ...cal, name: 'Only in Lately' }] : [])];
   const defaultId = accounts.data?.default_calendar_id ?? cal?.id;
   const defaultName = choices.find((c) => c.id === defaultId)?.name ?? '';
   const hasGoogle = list.some((a) => a.provider === 'google');
@@ -121,8 +121,8 @@ export default function MeScreen() {
       </Card>
 
       <Card style={styles.list}>
-        <Row icon="sparkle" label="Dado's voice">
-          <Tap label={`Dado's voice: ${voice.label}. Tap to change.`} onPress={() => {
+        <Row icon="sparkle" label="Nico's voice">
+          <Tap label={`Nico's voice: ${voice.label}. Tap to change.`} onPress={() => {
             const next = VOICES[(VOICES.indexOf(voice) + 1) % VOICES.length];
             brain.play([next.pose, 1800]);
             saveProfile({ dado_voice: next.key });
@@ -135,7 +135,7 @@ export default function MeScreen() {
             if (on) brain.play(['ready', 1200]); else brain.rest();
             saveProfile({ reminders: on });
             if (on && Platform.OS !== 'web' && !(await askForNotifications())) {
-              setProblem('Reminders are on, but notifications are off for Cal. Turn them on in Settings.');
+              setProblem('Reminders are on, but notifications are off for Lately. Turn them on in Settings.');
             }
             if (!p) return;
             await registerDevice();
@@ -149,7 +149,7 @@ export default function MeScreen() {
         <Row icon="sun" label="Morning brief" onPress={() => setSheet('brief')}>
           <Text style={styles.detail}>{clock(p?.morning_brief_time?.slice(0, 5) ?? '08:00')}</Text>
         </Row>
-        <Row icon="heart" label="What Dado knows" onPress={() => router.push('/memory')}>
+        <Row icon="heart" label="What Nico knows" onPress={() => router.push('/memory')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
       </Card>
@@ -233,10 +233,10 @@ export default function MeScreen() {
           ))}
         </ScrollView>
       </Sheet>
-      <Confirm visible={confirm === 'signout'} title="Log out of Cal?"
+      <Confirm visible={confirm === 'signout'} title="Log out of Lately?"
         confirmLabel="Log out" cancelLabel="Stay" onConfirm={() => { setConfirm(null); forgetDevice().finally(() => supabase.auth.signOut()); }} onCancel={() => setConfirm(null)} />
       <Confirm visible={!!confirm && confirm !== 'signout'} title={`Remove ${confirm && confirm !== 'signout' ? confirm.account_email : ''}?`}
-        body="Cal stops reading this account. Nothing is deleted from Google."
+        body="Lately stops reading this account. Nothing is deleted from Google."
         confirmLabel="Remove account" onConfirm={() => { if (confirm && confirm !== 'signout') changeAccounts(`/api/accounts/${confirm.id}`, 'DELETE'); setConfirm(null); }}
         onCancel={() => setConfirm(null)} />
     </Screen>

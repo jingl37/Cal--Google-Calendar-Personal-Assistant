@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BarDado } from '@/components/dado/bar-dado';
-import { Dado } from '@/components/dado/dado';
+import { BarNico } from '@/components/nico/bar-nico';
+import { Nico } from '@/components/nico/nico';
 import { Icon, type IconName } from '@/components/icons';
 import { Tap } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
@@ -22,8 +22,8 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   me: { label: 'Me', icon: 'me' },
 };
 
-/** Open the chat with Dado after its little page-flip hello. */
-export function useTalkToDado() {
+/** Open the chat with Nico after its little page-flip hello. */
+export function useTalkToNico() {
   const [reacting, setReacting] = useState(false);
   function talk(params: { prompt?: string; hello?: string } = {}) {
     if (reacting) return;
@@ -37,7 +37,7 @@ export function useTalkToDado() {
   return { reacting, talk };
 }
 
-/** The floating pill tab bar from the design, with Dado dancing on it. */
+/** The floating pill tab bar from the design, with Nico dancing on it. */
 export function TabBar(props: BottomTabBarProps) {
   const { wide } = useLayout();
   if (!wide) return <PillBar {...props} />;
@@ -50,7 +50,7 @@ export function TabBar(props: BottomTabBarProps) {
 
 /** On a wide screen the tabs become a sidebar that can be closed. The chat shows it too. */
 export function SideBar({ current, onPick, inChat = false }: { current: string; onPick: (name: string) => void; inChat?: boolean }) {
-  const { reacting, talk } = useTalkToDado();
+  const { reacting, talk } = useTalkToNico();
   const { open, width, setOpen } = useSidebar();
   const toggle = (
     <Tap onPress={() => setOpen(!open)} label={open ? 'Close the sidebar' : 'Open the sidebar'} expanded={open} style={styles.toggle}>
@@ -58,16 +58,16 @@ export function SideBar({ current, onPick, inChat = false }: { current: string; 
     </Tap>
   );
   if (!open) return <View style={[styles.closed, { width }]}>{toggle}</View>;
-  const dado = (
+  const nico = (
     <>
-      <Dado size={112} mood="screen" reacting={reacting} />
-      <Text style={[type.heading, { color: palette.text, marginTop: 4 }]}>Cal</Text>
+      <Nico size={112} mood="screen" reacting={reacting} />
+      <Text style={[type.heading, { color: palette.text, marginTop: 4 }]}>Lately</Text>
     </>
   );
   return (
     <View style={styles.side}>
       <View style={{ alignItems: 'flex-end' }}>{toggle}</View>
-      <Tap onPress={() => onPick('index')} label="Home" style={styles.sideDado}>{dado}</Tap>
+      <Tap onPress={() => onPick('index')} label="Home" style={styles.sideNico}>{nico}</Tap>
       <View accessibilityRole="tablist" style={{ gap: 4 }}>
         {Object.entries(TABS).map(([name, tab]) => {
           const focused = name === current;
@@ -83,9 +83,9 @@ export function SideBar({ current, onPick, inChat = false }: { current: string; 
       </View>
       <View style={{ flex: 1 }} />
       {inChat ? null : (
-        <Tap onPress={() => talk()} label="Message Dado" style={styles.sideTalk}>
+        <Tap onPress={() => talk()} label="Message Nico" style={styles.sideTalk}>
           <Icon name="chat" size={20} color={palette.white} />
-          <Text style={[type.strong, { color: palette.white }]}>Message Dado</Text>
+          <Text style={[type.strong, { color: palette.white }]}>Message Nico</Text>
         </Tap>
       )}
     </View>
@@ -94,7 +94,7 @@ export function SideBar({ current, onPick, inChat = false }: { current: string; 
 
 function PillBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { reacting, talk } = useTalkToDado();
+  const { reacting, talk } = useTalkToNico();
   const current = state.routes[state.index]?.name ?? 'index';
   const bottom = Math.max(insets.bottom, 12) + 8;
 
@@ -119,7 +119,7 @@ function PillBar({ state, navigateToTab }: BottomTabBarProps) {
           );
         })}
       </View>
-      <BarDado tab={current} away={current === 'index'} reacting={reacting} bottom={bottom + BAR_HEIGHT} onPress={() => talk()} />
+      <BarNico tab={current} away={current === 'index'} reacting={reacting} bottom={bottom + BAR_HEIGHT} onPress={() => talk()} />
     </View>
   );
 }
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   side: { width: SIDEBAR_WIDTH, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, backgroundColor: palette.surface, borderRightWidth: 1, borderRightColor: palette.line },
   closed: { alignItems: 'center', paddingTop: 12, backgroundColor: palette.background },
   toggle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  sideDado: { alignItems: 'center', paddingBottom: 20 },
+  sideNico: { alignItems: 'center', paddingBottom: 20 },
   sideTab: { height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   sideTalk: { height: 52, borderRadius: 26, backgroundColor: palette.text, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
 });

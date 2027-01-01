@@ -17,7 +17,7 @@ from routes.events import load_user_facts
 from supabase_store import AuthUser, current_user, save_conversation
 
 router = APIRouter()
-log = logging.getLogger("cal.ideas")
+log = logging.getLogger("lately.ideas")
 
 
 class IdeasInput(BaseModel):
@@ -46,14 +46,14 @@ async def get_ideas(input_data: IdeasInput, user: AuthUser = Depends(any_calenda
     try:
         result["ideas"] = await run_in_threadpool(
             ideas.ask, slots, facts, [h["text"] for h in noticed], [title[:80] for title in input_data.seen])
-    except Exception as exc:  # the reason may quote what Dado knows, so it isn't passed on
+    except Exception as exc:  # the reason may quote what Nico knows, so it isn't passed on
         log.warning("Couldn't get ideas: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="I couldn't think of anything just now. Try again in a moment.") from exc
     return await _in_chat(user, input_data, result)
 
 
 async def _in_chat(user: AuthUser, input_data: IdeasInput, result: dict) -> dict:
-    """Add what Dado says about the ideas, and keep it in the conversation."""
+    """Add what Nico says about the ideas, and keep it in the conversation."""
     if not input_data.chat:
         return result
     found, zone = result["ideas"], zone_for(input_data.timezone)

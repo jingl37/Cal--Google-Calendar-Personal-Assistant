@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brain, type Pose } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain, type Pose } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { AppleMark, GoogleMark, Icon } from '@/components/icons';
 import { Button, Card, Chip, Field, inputStyle, Notice, Tap } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -28,7 +28,7 @@ const POSE: Record<Step, Pose> = { name: 'newday', calendars: 'ready', default: 
 
 /**
  * First-run setup, one question per step so it takes a minute:
- * your name, where your plans live, where new plans go, and when Dado may
+ * your name, where your plans live, where new plans go, and when Nico may
  * nudge you. Every step can be skipped and changed later on Me.
  */
 export default function WelcomeScreen() {
@@ -76,7 +76,7 @@ export default function WelcomeScreen() {
     } else if (step === 'calendars') {
       const payload = accounts ?? (await loadAccounts());
       const choices = (payload?.accounts ?? []).flatMap((a) => a.calendars.filter((c) => c.writable));
-      // With only Cal's own calendar there is nothing to pick.
+      // With only Lately's own calendar there is nothing to pick.
       go(choices.length ? 'default' : 'rhythm');
     } else if (step === 'default') {
       go('rhythm');
@@ -145,12 +145,12 @@ export default function WelcomeScreen() {
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, wide && { paddingTop: 48 }]}>
           <View style={{ alignItems: 'center' }}>
-            <Dado size={step === 'done' ? 240 : 150} />
+            <Nico size={step === 'done' ? 240 : 150} />
           </View>
 
           {step === 'name' && (
             <>
-              <Title text="Hi! I'm Dado." />
+              <Title text="Hi! I'm Nico." />
               <Card style={{ gap: space.md }}>
                 <Field label="What should I call you?">
                   <TextInput value={name} onChangeText={setName} placeholder="First name" placeholderTextColor={palette.textMuted}
@@ -195,11 +195,11 @@ export default function WelcomeScreen() {
                   const selected = (defaultId ?? accounts?.default_calendar_id) === calendar.id;
                   const isCal = calendar.id === accounts?.cal_calendar?.id;
                   return (
-                    <Tap key={calendar.id} role="checkbox" selected={selected} label={isCal ? 'Only in Cal' : calendar.name}
+                    <Tap key={calendar.id} role="checkbox" selected={selected} label={isCal ? 'Only in Lately' : calendar.name}
                       onPress={() => { haptic.pick(); setDefaultId(calendar.id); }} style={styles.option}>
                       <View style={[styles.swatch, { backgroundColor: calendar.color || palette.lime }]} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[type.strong, { color: palette.text }]} numberOfLines={1}>{isCal ? 'Only in Cal' : calendar.name}</Text>
+                        <Text style={[type.strong, { color: palette.text }]} numberOfLines={1}>{isCal ? 'Only in Lately' : calendar.name}</Text>
                         {isCal ? null : <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>{accounts?.accounts.find((a) => a.id === calendar.account_id)?.account_email}</Text>}
                       </View>
                       <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <Icon name="check" size={16} color={palette.white} weight={3} /> : null}</View>
@@ -248,7 +248,7 @@ export default function WelcomeScreen() {
               <Title text={`You're all set${name ? `, ${name.trim()}` : ''}!`} />
               <View style={{ gap: space.sm }}>
                 <Button label="Add my class schedule" onPress={() => leaveFor('/import')} />
-                <Button label="Go to Cal" kind="soft" onPress={() => goBack('/')} />
+                <Button label="Go to Lately" kind="soft" onPress={() => goBack('/')} />
               </View>
             </>
           )}

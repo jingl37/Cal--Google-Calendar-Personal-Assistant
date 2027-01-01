@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brain, type Pose } from '@/components/dado/brain';
-import { Dado } from '@/components/dado/dado';
+import { brain, type Pose } from '@/components/nico/brain';
+import { Nico } from '@/components/nico/nico';
 import { HoldToTalkButton, ListeningPill } from '@/components/hold-to-talk';
 import { Icon, type IconName } from '@/components/icons';
 import { IdeaCard } from '@/components/idea-card';
@@ -26,7 +26,7 @@ import { useUndo } from '@/lib/undo';
 import { useHoldToTalk } from '@/lib/voice';
 
 type Message =
-  | { id: string; role: 'you' | 'dado'; text: string; file?: Picked }
+  | { id: string; role: 'you' | 'nico'; text: string; file?: Picked }
   | { id: string; role: 'card'; card: ChatCard; undone?: boolean }
   | { id: string; role: 'plan'; plan: InboxItem; answer?: 'added' | 'dropped' }
   | { id: string; role: 'idea'; idea: Idea; answer?: 'added' | 'dropped' };
@@ -44,7 +44,7 @@ export default function ChatScreen() {
   const { session } = useSession();
   const { toast } = useUndo();
   const [messages, setMessages] = useState<Message[]>(() => [{
-    id: 'hello', role: 'dado', text: opening.hello?.trim() || 'Hi! What are we planning?',
+    id: 'hello', role: 'nico', text: opening.hello?.trim() || 'Hi! What are we planning?',
   }]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,7 +112,7 @@ export default function ChatScreen() {
       setMessages((m) => [
         ...m.map((x) => (x.role === 'plan' && reply.answered && x.plan.id in reply.answered
           ? { ...x, answer: reply.answered[x.plan.id] ? 'added' as const : 'dropped' as const } : x)),
-        { id: `d${Date.now()}`, role: 'dado' as const, text: reply.response },
+        { id: `d${Date.now()}`, role: 'nico' as const, text: reply.response },
         ...reply.cards.map((card) => ({ id: `c${card.action_id}`, role: 'card' as const, card })),
         // One that was already offered moves down here.
         ...(reply.plans ?? []).map((plan) => ({ id: `p${plan.id}`, role: 'plan' as const, plan })),
@@ -122,7 +122,7 @@ export default function ChatScreen() {
     } catch (error) {
       haptic.warn();
       setMessages((m) => [...m, {
-        id: `e${Date.now()}`, role: 'dado',
+        id: `e${Date.now()}`, role: 'nico',
         text: error instanceof ApiError ? error.message : 'Something went wrong. Try again.',
       }]);
       react('nope');
@@ -155,12 +155,12 @@ export default function ChatScreen() {
       conversationId.current = result.conversation_id;
       seenIdeas.current.push(...result.ideas.map((idea) => idea.title));
       const now = Date.now();
-      setMessages((m) => [...m, { id: `d${now}`, role: 'dado', text: result.response },
+      setMessages((m) => [...m, { id: `d${now}`, role: 'nico', text: result.response },
         ...result.ideas.map((idea, i) => ({ id: `i${now}-${i}`, role: 'idea' as const, idea }))]);
       react(result.ideas.length ? 'happy' : 'ready');
     } catch (error) {
       haptic.warn();
-      setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'dado', text: error instanceof ApiError ? error.message : 'Something went wrong. Try again.' }]);
+      setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'nico', text: error instanceof ApiError ? error.message : 'Something went wrong. Try again.' }]);
       react('nope');
     } finally {
       setBusy(false);
@@ -210,18 +210,18 @@ export default function ChatScreen() {
         style={[{ flex: 1 }, wide && (side.open ? { paddingHorizontal: 24 } : { paddingRight: side.balance })]}>
         <View style={{ flex: 1 }}>
           <View style={styles.header}>
-            {/* As wide as Dado's corner, so the title sits in the middle. */}
+            {/* As wide as Nico's corner, so the title sits in the middle. */}
             <View style={{ width: 68 }}>
               <RoundButton label="Back to home" onPress={() => goBack('/')} size={48}>
                 <Icon name="back" size={24} />
               </RoundButton>
             </View>
-            <Text accessibilityRole="header" style={[type.heading, { fontSize: 24, flex: 1, textAlign: 'center', color: palette.text }]}>Dado</Text>
+            <Text accessibilityRole="header" style={[type.heading, { fontSize: 24, flex: 1, textAlign: 'center', color: palette.text }]}>Nico</Text>
             <View style={{ width: 68, height: 48 }}>
-              {/* The open sidebar already shows Dado. */}
+              {/* The open sidebar already shows Nico. */}
               {wide && side.open ? null : (
                 <View style={{ position: 'absolute', right: -6, top: -12 }}>
-                  <Dado size={80} />
+                  <Nico size={80} />
                 </View>
               )}
             </View>
@@ -233,7 +233,7 @@ export default function ChatScreen() {
             keyExtractor={(m) => m.id}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: 12 }}
-            ListHeaderComponent={busy ? <View style={[styles.bubble, styles.dado]}><TypingDots /></View> : undefined}
+            ListHeaderComponent={busy ? <View style={[styles.bubble, styles.nico]}><TypingDots /></View> : undefined}
             renderItem={({ item }) => item.role === 'card'
               ? <ChangeCard card={item.card} undone={!!item.undone} onUndo={() => undoCard(item.id, item.card)} />
               : item.role === 'plan'
@@ -247,7 +247,7 @@ export default function ChatScreen() {
                 <View style={{ gap: 6 }}>
                   {item.file ? <SentFile file={item.file} /> : null}
                   {item.text ? (
-                    <View style={[styles.bubble, item.role === 'you' ? styles.you : styles.dado]}>
+                    <View style={[styles.bubble, item.role === 'you' ? styles.you : styles.nico]}>
                       <Text selectable style={[styles.text, item.role === 'you' && { color: palette.white }]}>{item.text}</Text>
                     </View>
                   ) : null}
@@ -290,13 +290,13 @@ export default function ChatScreen() {
             </RoundButton>
             <TextInput
               ref={input}
-              accessibilityLabel="Message Dado"
+              accessibilityLabel="Message Nico"
               value={draft}
               onChangeText={edit}
               onFocus={() => watchCaret(draft.length)}
               onBlur={() => brain.watch(null)}
               onSubmitEditing={() => send(draft, attached)}
-              placeholder={attached ? 'Add a note (optional)' : 'Message Dado'}
+              placeholder={attached ? 'Add a note (optional)' : 'Message Nico'}
               placeholderTextColor={palette.textMuted}
               returnKeyType="send"
               // A pasted chat has several lines. Return still sends.
@@ -384,7 +384,7 @@ function ChangeCard({ card, undone, onUndo }: { card: ChatCard; undone: boolean;
   );
 }
 
-/** A plan Dado found in someone's message. Nothing is added until you say so. */
+/** A plan Nico found in someone's message. Nothing is added until you say so. */
 function PlanCard({ plan, answer, onAnswer }: { plan: InboxItem; answer?: 'added' | 'dropped'; onAnswer: (answer?: 'added' | 'dropped') => void }) {
   const { toast } = useUndo();
   const [busy, setBusy] = useState(false);
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
   // Wide screens fill up, but a line of text stays readable.
   bubble: { maxWidth: Platform.OS === 'web' ? 'min(78%, 720px)' as '78%' : '78%', paddingVertical: 13, paddingHorizontal: 18 },
   you: { alignSelf: 'flex-end', backgroundColor: palette.text, borderRadius: 24, borderBottomRightRadius: 6 },
-  dado: { alignSelf: 'flex-start', backgroundColor: palette.surface, borderRadius: 24, borderBottomLeftRadius: 6 },
+  nico: { alignSelf: 'flex-start', backgroundColor: palette.surface, borderRadius: 24, borderBottomLeftRadius: 6 },
   text: { ...type.body, color: palette.text },
   card: { width: '100%', maxWidth: 560, padding: 16, borderRadius: 28, backgroundColor: palette.surface, gap: 14 },
   dateTile: { width: 56, height: 60, borderRadius: 18, backgroundColor: palette.lime, alignItems: 'center', justifyContent: 'center' },

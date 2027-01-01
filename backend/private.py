@@ -1,4 +1,4 @@
-"""Details Dado never remembers: card, phone and ID numbers, addresses, passwords.
+"""Details Nico never remembers: card, phone and ID numbers, addresses, passwords.
 
 An address may be an event's location, and that is the only place it is kept.
 """

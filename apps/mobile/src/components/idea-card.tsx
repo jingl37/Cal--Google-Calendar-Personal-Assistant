@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { brain } from '@/components/dado/brain';
+import { brain } from '@/components/nico/brain';
 import { Button, Notice } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { haptic } from '@/lib/haptics';

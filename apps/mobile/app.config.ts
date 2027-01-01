@@ -14,7 +14,9 @@ if (process.env.VERCEL) {
 }
 
 const config: ExpoConfig = {
-  name: 'Cal',
+  name: 'Lately',
+  // The slug, scheme and bundle id keep the app's first name: changing them signs
+  // people out and breaks the sign-in return addresses. Nobody sees them.
   slug: 'cal',
   version: '0.1.0',
   orientation: 'portrait',
@@ -48,12 +50,12 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-web-browser',
     'expo-apple-authentication',
-    ['expo-calendar', { calendarPermission: 'Cal shows your Apple Calendar events next to your other plans and keeps a copy, so Dado can plan around them.' }],
+    ['expo-calendar', { calendarPermission: 'Lately shows your Apple Calendar events next to your other plans and keeps a copy, so Nico can plan around them.' }],
     ['expo-image-picker', {
-      cameraPermission: 'Snap a class schedule or syllabus and Dado adds your classes.',
-      photosPermission: 'Pick a screenshot of your schedule and Dado adds your classes.',
+      cameraPermission: 'Snap a class schedule or syllabus and Nico adds your classes.',
+      photosPermission: 'Pick a screenshot of your schedule and Nico adds your classes.',
     }],
-    ['expo-audio', { microphonePermission: 'Hold Dado to talk instead of typing.' }],
+    ['expo-audio', { microphonePermission: 'Hold Nico to talk instead of typing.' }],
     'expo-notifications',
     ['expo-splash-screen', { backgroundColor: '#F0E8D2', image: './assets/images/splash-icon.png', imageWidth: 160 }],
   ],

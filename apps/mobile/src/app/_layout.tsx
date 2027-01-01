@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { brain } from '@/components/dado/brain';
+import { brain } from '@/components/nico/brain';
 import { Opening } from '@/components/opening';
 import { SessionProvider, useSession } from '@/lib/session';
 import { palette } from '@/lib/theme';
@@ -20,7 +20,7 @@ const theme = {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      {/* Dado's eyes follow wherever a finger lands, on any screen. */}
+      {/* Nico's eyes follow wherever a finger lands, on any screen. */}
       <View style={{ flex: 1, backgroundColor: palette.background }}
         onTouchStart={(e) => brain.touch(e.nativeEvent.pageX, e.nativeEvent.pageY)}
         onTouchMove={(e) => brain.touch(e.nativeEvent.pageX, e.nativeEvent.pageY)}>

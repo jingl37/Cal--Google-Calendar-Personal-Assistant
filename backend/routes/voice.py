@@ -55,7 +55,7 @@ async def transcribe(wav: bytes) -> str:
             files={"request": (None, json.dumps(settings), "application/json"), "audio": ("clip.wav", wav, "audio/wav")},
         )
     if response.status_code != 200:
-        raise HTTPException(status_code=503, detail="Dado can't listen right now. Try again in a moment, or type instead.")
+        raise HTTPException(status_code=503, detail="Nico can't listen right now. Try again in a moment, or type instead.")
     return (response.json().get("transcript") or "").strip()
 
 
@@ -73,4 +73,4 @@ async def voice(file: UploadFile = File(...), user: AuthUser = Depends(current_u
     try:
         return {"text": await transcribe(wav)}
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=503, detail="Dado can't listen right now. Try again in a moment, or type instead.") from exc
+        raise HTTPException(status_code=503, detail="Nico can't listen right now. Try again in a moment, or type instead.") from exc

@@ -1,4 +1,4 @@
-"""Find plans in a message or screenshot someone shares with Cal.
+"""Find plans in a message or screenshot someone shares with Lately.
 
 The model only proposes. Each plan becomes an Inbox card, and nothing reaches
 the calendar until the person accepts it. The message itself is never stored:

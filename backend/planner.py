@@ -2,7 +2,7 @@
 
 A to-do the person committed to gets its time blocked on
 its own, with Undo. When the deadline is at risk (due within 48 hours, or not
-all of the work fits), Cal asks first with a card.
+all of the work fits), Lately asks first with a card.
 
 Each block is a normal event. Its `link_group` is the to-do's id, and a Google
 copy carries that id too, so blocks can always be found again.
@@ -23,7 +23,7 @@ from routes.common import zone_for
 from routes.events import CAL_ACCOUNT, NewEventInput, agenda_items, create_event_everywhere, drop_event, load_user_facts
 from supabase_store import AuthUser, rest
 
-log = logging.getLogger("cal.planner")
+log = logging.getLogger("lately.planner")
 
 LOOK_AHEAD = timedelta(days=14)
 
@@ -97,7 +97,7 @@ async def _propose(user: AuthUser, task: dict, minutes: int, now: datetime, time
     items = await busy_items(user, now, until, timezone, replaced)
     first, last = proactive.work_hours(profile)
     if first < time(9) and preference_warnings("2026-01-01T08:00:00", "2026-01-01T08:30:00"):
-        first = time(9)  # they told Cal they avoid early mornings
+        first = time(9)  # they told Lately they avoid early mornings
     # Leave the usual gym hour alone, unless the work doesn't fit without it.
     usual = habits.usual_times(await habits.habits_or_none(user, timezone), now, until, timezone)
     blocks = proactive.plan_blocks(minutes, [*items, *usual], now, until, timezone, (first, last))
