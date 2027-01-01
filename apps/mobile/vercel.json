@@ -4,5 +4,8 @@
   "installCommand": "npm ci",
   "buildCommand": "npx expo export -p web",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/:path*", "destination": "/" }]
+  "rewrites": [
+    { "source": "/privacy", "destination": "/privacy/index.html" },
+    { "source": "/:path*", "destination": "/" }
+  ]
 }

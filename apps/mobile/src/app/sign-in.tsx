@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +18,8 @@ type Wrong = Partial<Record<Field, boolean>>;
 
 const NICO = 236;
 const RED = '#B3261E';
+// A plain page (public/privacy), so it opens without signing in or loading the app.
+const PRIVACY = 'https://cal-google-calendar-personal-assist.vercel.app/privacy';
 
 /**
  * "Welcome back" and "Nice to meet you", as designed: email and password,
@@ -283,6 +286,7 @@ export default function SignInScreen() {
               <Text style={styles.swapText}>{signup ? 'Sign in' : 'Create an account'}</Text>
             </Pressable>
           </View>
+          <Link href={PRIVACY} style={styles.privacy}>Privacy policy</Link>
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -314,5 +318,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
   footerText: { fontSize: 16, color: palette.textMuted },
   swap: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  privacy: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 12, fontSize: 14, lineHeight: 20, color: palette.textMuted, textDecorationLine: 'underline' },
   swapText: { fontSize: 16, fontWeight: '700', color: palette.text, textDecorationLine: 'underline' },
 });
