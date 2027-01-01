@@ -1,4 +1,4 @@
-"""The Inbox: things Lately caught or noticed, waiting for a yes or no."""
+"""The Inbox: things Cal caught or noticed, waiting for a yes or no."""
 
 from fastapi import APIRouter, Depends, HTTPException
 from googleapiclient.errors import HttpError

@@ -1,4 +1,4 @@
-"""Saved chats with Lately."""
+"""Saved chats with Cal."""
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel

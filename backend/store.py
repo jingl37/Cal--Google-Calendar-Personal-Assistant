@@ -1,4 +1,4 @@
-"""Lately's own store: tasks, Lately-only events, inbox items and the action log.
+"""Cal's own store: tasks, Cal-only events, inbox items and the action log.
 
 Every write that a person would want to take back goes through `log_action`,
 and `undo_action` reverses it. Rows are read and written as the signed-in
@@ -93,7 +93,7 @@ async def undo_action(user: AuthUser, action_id: str) -> dict:
         if restored:
             sync.mark_own(user, restored["id"])
     elif kind != "habit":  # a forgotten habit comes back once this entry is marked undone
-        raise HTTPException(status_code=400, detail="Lately can't undo that kind of change yet.")
+        raise HTTPException(status_code=400, detail="Cal can't undo that kind of change yet.")
 
     await rest(user, "PATCH", "action_log", params={"id": f"eq.{action_id}"}, payload={"undone_at": now_iso()})
     if ref:
@@ -210,7 +210,7 @@ async def delete_task(user: AuthUser, task_id: str, actor: str = "user") -> dict
 
 
 # ---------------------------------------------------------------------------
-# Lately-only events
+# Cal-only events
 # ---------------------------------------------------------------------------
 
 def _until_in_utc(rule: str) -> str:
@@ -227,7 +227,7 @@ def skip_line(moment: datetime) -> str:
 
 
 def expand(row: dict, start: datetime, end: datetime) -> list[dict]:
-    """A repeating Lately event as one row per meeting inside the window."""
+    """A repeating Cal event as one row per meeting inside the window."""
     lines = row.get("recurrence") or []
     zone = ZoneInfo(row.get("timezone") or "UTC")
     first = datetime.fromisoformat(row["starts_at"]).astimezone(zone)
@@ -251,12 +251,12 @@ def expand(row: dict, start: datetime, end: datetime) -> list[dict]:
 
 
 def check_recurrence(lines: list[str] | None, start_iso: str):
-    """Reject a repeat rule Lately can't follow, before it is saved."""
+    """Reject a repeat rule Cal can't follow, before it is saved."""
     try:
         for line in lines or []:
             rrulestr(_until_in_utc(line.removeprefix("RRULE:")), dtstart=datetime.fromisoformat(start_iso).astimezone(timezone.utc))
     except (ValueError, TypeError) as exc:
-        raise HTTPException(status_code=422, detail="Lately couldn't follow that repeat rule.") from exc
+        raise HTTPException(status_code=422, detail="Cal couldn't follow that repeat rule.") from exc
 
 
 async def all_rows(user: AuthUser, table: str, params: dict) -> list[dict]:
@@ -293,7 +293,7 @@ async def get_store_event(user: AuthUser, event_id: str) -> dict:
 
 
 async def split_occurrence(user: AuthUser, series: dict, moment: datetime, changes: dict, actor: str = "user") -> tuple[dict, dict]:
-    """Change one meeting of a repeating Lately event: skip it in the series and
+    """Change one meeting of a repeating Cal event: skip it in the series and
     keep it as an event of its own. One Undo puts both back."""
     line = skip_line(moment)
     await rest(user, "PATCH", "events", params={"id": f'eq.{series["id"]}', "user_id": f"eq.{user.id}"},
@@ -395,5 +395,5 @@ async def delete_push_token(user: AuthUser, token: str):
 
 
 async def forget_push_token(token: str):
-    """Expo says this phone no longer has Lately."""
+    """Expo says this phone no longer has Cal."""
     await admin_rest("DELETE", "push_tokens", params={"token": f"eq.{token}"})

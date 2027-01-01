@@ -1,4 +1,4 @@
-"""Agenda reads and event writes across Google and Lately's own calendar."""
+"""Agenda reads and event writes across Google and Cal's own calendar."""
 
 from datetime import datetime, timedelta
 from datetime import timezone as utc
@@ -32,7 +32,7 @@ class EventInput(BaseModel):
 
 
 class NewEventInput(EventInput):
-    # "default" (the calendar picked at setup), "cal" (Lately only) or a calendars.id.
+    # "default" (the calendar picked at setup), "cal" (Cal only) or a calendars.id.
     calendar: str = "default"
     timezone: str = DEFAULT_TIMEZONE
     # RFC 5545 rules, such as ["RRULE:FREQ=WEEKLY;BYDAY=MO"].
@@ -67,7 +67,7 @@ def _in_window(row: dict, start: datetime, end: datetime) -> bool:
 async def agenda_items(user: AuthUser, start: datetime, end: datetime, timezone: str, include_tasks: bool = True) -> list[dict]:
     """Every event and task in a window, from every source, in one list.
 
-    Synced calendars are read from Lately's store. A Google calendar that hasn't
+    Synced calendars are read from Cal's store. A Google calendar that hasn't
     synced yet, or a date outside the synced window, is read live.
     """
     await sync.sync_all(user)
@@ -92,7 +92,7 @@ async def agenda_items(user: AuthUser, start: datetime, end: datetime, timezone:
     for row in await store.list_store_events(user, start.isoformat(), end.isoformat(), list(kept)):
         calendar = kept[row["calendar_id"]]
         account = accounts.get(calendar.get("account_id"))
-        # Older rows in Lately's calendar that mirror a Google event: the Google copy is shown.
+        # Older rows in Cal's calendar that mirror a Google event: the Google copy is shown.
         if (not account and row.get("external_id")) or not _in_window(row, start, end):
             continue
         items.append(store_item(row, calendar.get("color") or "#7C6CF2", calendar, account))
@@ -124,7 +124,7 @@ async def get_agenda(
 # --- Legacy day view used by the current web app ---------------------------
 
 def build_suggestions(events, day: datetime):
-    """Create useful Ask Lately prompts from the selected day's schedule."""
+    """Create useful Ask Cal prompts from the selected day's schedule."""
     dated_events = [event for event in events if not event.get("allDay")]
     suggestions = []
     if dated_events:
@@ -199,7 +199,7 @@ def _check_order(start: str, end: str, timezone: str, all_day: bool):
 
 
 async def _pick_target(user: AuthUser, choice: str, calendars: list[dict]) -> WriteTarget | None:
-    """Where a new event goes besides Lately. None keeps it in Lately only."""
+    """Where a new event goes besides Cal. None keeps it in Cal only."""
     if choice == "default":
         return DEFAULT_TARGET.get() if CURRENT_ACCOUNTS.get() else None
     if choice == CAL_ACCOUNT:
@@ -210,17 +210,17 @@ async def _pick_target(user: AuthUser, choice: str, calendars: list[dict]) -> Wr
     if chosen.get("account_id") is None:
         return None
     if not chosen.get("writable"):
-        raise HTTPException(status_code=403, detail=f'{chosen["name"]} is read-only, so Lately can\'t add events there.')
+        raise HTTPException(status_code=403, detail=f'{chosen["name"]} is read-only, so Cal can\'t add events there.')
     return WriteTarget(chosen["account_id"], chosen["external_id"])
 
 
 async def create_event_everywhere(user: AuthUser, input_data: NewEventInput, origin: str = "manual",
                                   origin_note: str = "", actor: str = "user", link_group: str | None = None) -> dict:
-    """Save a new event in Lately and on the user's default calendar.
+    """Save a new event in Cal and on the user's default calendar.
 
-    New events live in Lately and on the default Google
-    calendar. With no Google account, or "Only in Lately" as the default, the
-    event stays in Lately. One Undo covers both copies.
+    New events live in Cal and on the default Google
+    calendar. With no Google account, or "Only in Cal" as the default, the
+    event stays in Cal. One Undo covers both copies.
     """
     timezone, all_day = input_data.timezone, input_data.all_day
     _check_order(input_data.start, input_data.end, timezone, all_day)
@@ -296,7 +296,7 @@ async def _google_account(user: AuthUser, account_id: str | None) -> str:
         return account_id or connected[0].id
     row = next((a for a in await list_accounts(user) if a["id"] == account_id), None)
     if row and row["provider"] != "google":
-        raise HTTPException(status_code=403, detail="Change this one in the Apple Calendar app. Lately can only read it.")
+        raise HTTPException(status_code=403, detail="Change this one in the Apple Calendar app. Cal can only read it.")
     raise HTTPException(status_code=409, detail="Connect Google Calendar to continue.")
 
 

@@ -1,5 +1,5 @@
 {
-  "name": "lately-mobile",
+  "name": "cal-mobile",
   "version": "0.1.0",
   "main": "expo-router/entry",
   "dependencies": {

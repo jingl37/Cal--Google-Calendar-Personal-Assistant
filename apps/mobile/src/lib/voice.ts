@@ -29,7 +29,7 @@ export type VoiceState = 'idle' | 'listening' | 'thinking';
 /**
  * Push-to-talk. Hold to listen, let go to get the words back.
  * In a browser the browser's own speech recognition does the work. On the
- * phone the clip goes to Lately's server to be turned into text.
+ * phone the clip goes to Cal's server to be turned into text.
  */
 export function useHoldToTalk(onText: (text: string) => void) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -119,7 +119,7 @@ export function useHoldToTalk(onText: (text: string) => void) {
       else setError('I didn\u2019t catch any words. Try again.');
     } catch (caught) {
       setError(caught instanceof ApiError && (caught.status === 404 || caught.status === 405)
-        ? 'Lately\u2019s server needs a restart to hear you. Type for now.'
+        ? 'Cal\u2019s server needs a restart to hear you. Type for now.'
         : caught instanceof ApiError ? caught.message : 'I couldn\u2019t hear that. Try again.');
     } finally {
       setState('idle');

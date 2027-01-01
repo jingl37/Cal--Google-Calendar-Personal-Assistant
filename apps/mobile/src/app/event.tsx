@@ -195,10 +195,10 @@ export default function EventScreen() {
             {!editing && google && defaultCalendar ? (
               <View style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[type.body, { color: palette.text }]}>Only in Lately</Text>
+                  <Text style={[type.body, { color: palette.text }]}>Only in Cal</Text>
                   {onlyCal ? null : <Text style={[type.caption, { color: palette.textMuted }]} numberOfLines={1}>{`Also goes to ${defaultCalendar.name}`}</Text>}
                 </View>
-                <Toggle label="Only in Lately" value={onlyCal} onChange={edit(setOnlyCal)} />
+                <Toggle label="Only in Cal" value={onlyCal} onChange={edit(setOnlyCal)} />
               </View>
             ) : null}
           </Card>

@@ -24,7 +24,7 @@ from config import DEFAULT_TIMEZONE
 from routes.events import agenda_items
 from supabase_store import AuthUser, admin_rest, rest
 
-log = logging.getLogger("lately.alerts")
+log = logging.getLogger("cal.alerts")
 
 TICK = 60  # seconds between looks at the clock, for morning briefs
 CHECK_EVERY = 5  # ticks between looks at everyone's calendars
@@ -66,7 +66,7 @@ async def raise_alerts(user: AuthUser, conflicts: list[dict], risks: list[dict],
                        in_app: bool = True) -> list[dict]:
     """Turn findings into Inbox cards, once each.
 
-    `in_app` means the person has Lately open and sees the card there, so it
+    `in_app` means the person has Cal open and sees the card there, so it
     needs no notification.
     """
     zone = ZoneInfo(timezone)
@@ -105,7 +105,7 @@ def with_waiting_changes(items: list[dict], cards: list[dict]) -> list[dict]:
     """The agenda as it really is, counting outside changes not accepted yet.
 
     A meeting someone moved on top of another one is a clash worth an alert
-    even while Lately's own copy waits for a yes.
+    even while Cal's own copy waits for a yes.
     """
     changes = {c["external_id"]: c for card in cards if card["kind"] == "outside_change"
                for c in card["payload"].get("changes") or [] if not card["payload"].get("applied")}

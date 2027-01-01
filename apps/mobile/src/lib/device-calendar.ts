@@ -41,7 +41,7 @@ export async function connectDeviceCalendars(): Promise<boolean> {
   return ok;
 }
 
-/** Stop showing them, and remove Lately's copy from the server. */
+/** Stop showing them, and remove Cal's copy from the server. */
 export async function disconnectDeviceCalendars() {
   await writePrefs({ ...(await readPrefs()), enabled: false });
   await AsyncStorage.removeItem(SENT_KEY);
@@ -89,7 +89,7 @@ export function useDeviceCalendars() {
 }
 
 /**
- * Send the visible calendars' events to Lately, so Nico can plan around them and
+ * Send the visible calendars' events to Cal, so Nico can plan around them and
  * the website shows them. Hidden calendars never leave the phone. Skips the
  * upload when nothing changed since the last one.
  */
@@ -138,8 +138,8 @@ function hash(text: string): string {
 }
 
 /**
- * Events from the phone's visible calendars, shaped like Lately's own. Null when
- * they aren't switched on here, so Lately's saved copy can be shown instead.
+ * Events from the phone's visible calendars, shaped like Cal's own. Null when
+ * they aren't switched on here, so Cal's saved copy can be shown instead.
  */
 export async function deviceEvents(from: Date, to: Date): Promise<EventItem[] | null> {
   if (!deviceCalendarsSupported) return null;

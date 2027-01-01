@@ -1,6 +1,6 @@
 import { getCalendars } from 'expo-localization';
 
-/** The phone's time zone, so travel never leaves Lately on the wrong clock. */
+/** The phone's time zone, so travel never leaves Cal on the wrong clock. */
 export function deviceTimeZone(): string {
   return getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'America/Toronto';
 }

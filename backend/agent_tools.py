@@ -62,7 +62,7 @@ class Turn:
         def local(text: str) -> str:
             return text if item["allDay"] else datetime.fromisoformat(text).astimezone(zone).strftime("%a %Y-%m-%dT%H:%M")
         shown = {"id": self.name("e", key, item), "title": item["title"], "start": local(item["start"]), "end": local(item["end"]),
-                 "calendar": source.get("calendarName") or "Lately", "can_change": source.get("writable", False)}
+                 "calendar": source.get("calendarName") or "Cal", "can_change": source.get("writable", False)}
         if item["allDay"]:
             shown["all_day"] = "yes, the end date is the day after the last day"
         if item.get("location"):
@@ -181,7 +181,7 @@ def build_tools(turn: Turn) -> list:
             notes: Anything else worth keeping.
             all_day: True for all-day events.
             repeat: For repeating events, an RFC 5545 rule such as RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270430T235959Z.
-            only_in_cal: True to keep it in Lately and off Google Calendar.
+            only_in_cal: True to keep it in Cal and off Google Calendar.
             confirmed: True only after the user has said yes to the concern you told them about.
         """
         async def work():
@@ -278,7 +278,7 @@ def build_tools(turn: Turn) -> list:
 
     def add_task(title: str, due_at: str = None, estimate_minutes: int = None, block_time: bool = None):
         """
-        Adds a to-do to the user's Lately task list (not to their calendar).
+        Adds a to-do to the user's Cal task list (not to their calendar).
 
         Args:
             title: What needs doing (e.g., 'Finish CS 101 problem set').

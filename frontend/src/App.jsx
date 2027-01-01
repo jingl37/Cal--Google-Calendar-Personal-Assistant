@@ -128,7 +128,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (thinking && scrollRef.current) {
-      // Keep the typing indicator visible while Lately is preparing a response.
+      // Keep the typing indicator visible while Cal is preparing a response.
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     } else if (messages.at(-1)?.role === "bot") {
       // A finished reply should begin at the top of the visible chat area.
@@ -140,7 +140,7 @@ export default function App() {
     if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 140)}px`; }
   }, [input]);
 
-  // Fill the composer from an Ask Lately suggestion and move focus to it.
+  // Fill the composer from an Ask Cal suggestion and move focus to it.
   const prompt = (text) => {
     setInput(text);
     setTimeout(() => textRef.current?.focus(), 0);
@@ -233,7 +233,7 @@ export default function App() {
   const saveProfile = async () => { await apiFetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) }); };
   return <main className={`app-shell ${navOpen ? "nav-open" : ""}`}>
     <aside className="sidebar">
-      <button className="brand" onClick={() => setNavOpen((open) => !open)}><Logo size={46} active /><span className="brandName">Lately</span></button>
+      <button className="brand" onClick={() => setNavOpen((open) => !open)}><Logo size={46} active /><span className="brandName">Cal</span></button>
       <nav><button className="nav-item active"><MessageCircle size={19} /><span>Workspace</span></button></nav>
       <div className="thread-list">
         <p>Recent chats</p>
@@ -262,18 +262,18 @@ export default function App() {
 
 function Composer({ input, setInput, textRef, fileRef, send, uploadSchedule, thinking }) {
   // The hidden file input is opened by the paperclip button.
-  return <div className="composer-wrap"><div className="composer"><input className="schedule-input" ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(event) => uploadSchedule(event.target.files?.[0])} /><button className="attach-button" onClick={() => fileRef.current?.click()} disabled={thinking} aria-label="Upload a class schedule"><Paperclip size={18} /></button><textarea ref={textRef} value={input} placeholder="Ask Lately to organize something…" rows="1" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} /><button className="send-button" onClick={send} disabled={!input.trim() || thinking}><SendHorizontal size={19} /></button></div><small className="upload-hint">Upload a class-schedule image or PDF</small></div>;
+  return <div className="composer-wrap"><div className="composer"><input className="schedule-input" ref={fileRef} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(event) => uploadSchedule(event.target.files?.[0])} /><button className="attach-button" onClick={() => fileRef.current?.click()} disabled={thinking} aria-label="Upload a class schedule"><Paperclip size={18} /></button><textarea ref={textRef} value={input} placeholder="Ask Cal to organize something…" rows="1" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} /><button className="send-button" onClick={send} disabled={!input.trim() || thinking}><SendHorizontal size={19} /></button></div><small className="upload-hint">Upload a class-schedule image or PDF</small></div>;
 }
 
 function Chat(props) {
   // Keep the calendar landing view until the first chat message is sent.
   const { messages, thinking, input, scrollRef } = props;
   if (!messages.length) return <section className="chat chat-landing"><Today {...props} compact /><Composer {...props} /></section>;
-  const activity = input.toLowerCase().includes("schedule") || input.toLowerCase().includes("calendar") ? "Checking your calendar…" : "Lately is thinking…"; return <section className="chat conversation"><div className="messages" ref={scrollRef}>{messages.map((message, index) => <div className={`row ${message.role}`} key={`${message.created_at || "message"}-${index}`} ref={message.role === "bot" && index === messages.length - 1 ? props.latestBotMessageRef : null}><div className={`message ${message.error ? "error" : ""}`}>{message.role === "bot" ? <FormattedMessage text={message.text} /> : message.image_url ? <figure className="uploaded-image"><img src={message.image_url} alt={message.text || "Uploaded schedule"} /><figcaption>{message.text}</figcaption></figure> : message.text}</div></div>)}{props.pendingSchedule && <div className="row bot"><button className="schedule-review-button" onClick={() => props.setModal("schedule-review")}><img src={ScheduleReviewIcon} alt="" /><span>Review schedule</span><ChevronRight size={17} /></button></div>}{thinking && <div className="row bot"><div className="thinking-status"><div className="typing"><i /><i /><i /></div>{activity}</div></div>}</div><Composer {...props} /></section>;
+  const activity = input.toLowerCase().includes("schedule") || input.toLowerCase().includes("calendar") ? "Checking your calendar…" : "Cal is thinking…"; return <section className="chat conversation"><div className="messages" ref={scrollRef}>{messages.map((message, index) => <div className={`row ${message.role}`} key={`${message.created_at || "message"}-${index}`} ref={message.role === "bot" && index === messages.length - 1 ? props.latestBotMessageRef : null}><div className={`message ${message.error ? "error" : ""}`}>{message.role === "bot" ? <FormattedMessage text={message.text} /> : message.image_url ? <figure className="uploaded-image"><img src={message.image_url} alt={message.text || "Uploaded schedule"} /><figcaption>{message.text}</figcaption></figure> : message.text}</div></div>)}{props.pendingSchedule && <div className="row bot"><button className="schedule-review-button" onClick={() => props.setModal("schedule-review")}><img src={ScheduleReviewIcon} alt="" /><span>Review schedule</span><ChevronRight size={17} /></button></div>}{thinking && <div className="row bot"><div className="thinking-status"><div className="typing"><i /><i /><i /></div>{activity}</div></div>}</div><Composer {...props} /></section>;
 }
 
 function FormattedMessage({ text }) {
-  // Render simple lists and bold emphasis from Lately without injecting HTML.
+  // Render simple lists and bold emphasis from Cal without injecting HTML.
   const bold = (value) => value.split(/(\*\*[^*]+\*\*)/g).map((part, index) => part.startsWith("**") ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
   return <>{text.split("\n").map((line, index) => /^\s*(?:[-•]|\d+\.)\s+/.test(line) ? <div className="message-list" key={index}>{bold(line.replace(/^\s*(?:[-•]|\d+\.)\s+/, ""))}</div> : line ? <p key={index}>{bold(line)}</p> : <br key={index} />)}</>;
 }
@@ -330,13 +330,13 @@ function Today({ prompt, compact, selectedDate, setSelectedDate, week, weekStart
   // This section combines date selection, the live event timeline, and suggestions.
   const selectedKey = dateKey(selectedDate);
   const readableDate = selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  const freeText = calendar.events.length ? "Ask Lately to find the best gap in this schedule." : "Your calendar is open—make room for what matters.";
+  const freeText = calendar.events.length ? "Ask Cal to find the best gap in this schedule." : "Your calendar is open—make room for what matters.";
   return <section className={`today ${compact ? "today-compact" : ""}`}>
     <div className="week">{week.map((day) => <button className={dateKey(day) === selectedKey ? "selected" : ""} key={dateKey(day)} onClick={() => setSelectedDate(day)}><span>{formatDay(day)}</span><b>{day.getDate()}</b></button>)}</div>
     <div className="calendar-grid"><div className="timeline"><header><b><i />{readableDate}</b><span><button aria-label="Previous week" onClick={() => { const next = addDays(weekStart, -7); setWeekStart(next); setSelectedDate(next); }}><ChevronLeft size={17} /></button><button aria-label="Next week" onClick={() => { const next = addDays(weekStart, 7); setWeekStart(next); setSelectedDate(next); }}><ChevronRight size={17} /></button><button aria-label="Refresh calendar" onClick={loadCalendar}><RefreshCw size={15} /></button></span></header>
-      {calendarLoading ? <div className="calendar-loading"><i /><i /><i /></div> : calendarError ? <p className="calendar-error">{calendarError}</p> : calendar.events.length ? calendar.events.map((event, index) => <article className={["work", "personal", "health"][index % 3]} key={event.id} onClick={() => { setActiveEvent(event); setModal("event"); }}><time>{event.allDay ? "All day" : formatTime(event.start, timezone)}<small>{event.allDay ? "" : formatTime(event.end, timezone)}</small></time><div><b>{event.title}</b><span>{event.location || event.description || "Google Calendar"}</span></div><MoreHorizontal size={18} /></article>) : <div className="empty-calendar"><Clock3 size={19} /><b>Your day is open.</b><span>Use Lately to plan something meaningful.</span><button onClick={() => prompt("Help me plan this day")}>Plan this day <ChevronRight size={14} /></button></div>}
+      {calendarLoading ? <div className="calendar-loading"><i /><i /><i /></div> : calendarError ? <p className="calendar-error">{calendarError}</p> : calendar.events.length ? calendar.events.map((event, index) => <article className={["work", "personal", "health"][index % 3]} key={event.id} onClick={() => { setActiveEvent(event); setModal("event"); }}><time>{event.allDay ? "All day" : formatTime(event.start, timezone)}<small>{event.allDay ? "" : formatTime(event.end, timezone)}</small></time><div><b>{event.title}</b><span>{event.location || event.description || "Google Calendar"}</span></div><MoreHorizontal size={18} /></article>) : <div className="empty-calendar"><Clock3 size={19} /><b>Your day is open.</b><span>Use Cal to plan something meaningful.</span><button onClick={() => prompt("Help me plan this day")}>Plan this day <ChevronRight size={14} /></button></div>}
       {!calendarError && calendar.events.length > 0 && <p className="open-slot"><Clock3 size={18} />{freeText}</p>}
-    </div><aside className="ask-cal"><span className="badge"><Sparkles size={14} />ASK LATELY</span><h3>Make your time work harder.</h3><p>{calendar.events.length ? "Suggestions shaped around this day." : "Start with a simple planning prompt."}</p>{(calendar.suggestions.length ? calendar.suggestions : ["Help me plan my week", "Find time for a workout this week"]).map((item) => <button key={item} onClick={() => prompt(item)}>{item}<ChevronRight size={15} /></button>)}</aside></div>
+    </div><aside className="ask-cal"><span className="badge"><Sparkles size={14} />ASK CAL</span><h3>Make your time work harder.</h3><p>{calendar.events.length ? "Suggestions shaped around this day." : "Start with a simple planning prompt."}</p>{(calendar.suggestions.length ? calendar.suggestions : ["Help me plan my week", "Find time for a workout this week"]).map((item) => <button key={item} onClick={() => prompt(item)}>{item}<ChevronRight size={15} /></button>)}</aside></div>
   </section>;
 }
 

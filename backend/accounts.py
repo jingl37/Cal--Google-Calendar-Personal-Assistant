@@ -69,7 +69,7 @@ def _client_secret_for(client_id: str | None) -> str | None:
 async def exchange_code(code: str, code_verifier: str, redirect_uri: str, client_id: str) -> dict:
     """Trade an authorization code from the iPhone app for tokens."""
     if client_id not in allowed_client_ids():
-        raise HTTPException(status_code=400, detail="This Google sign-in isn't from a Lately app.")
+        raise HTTPException(status_code=400, detail="This Google sign-in isn't from a Cal app.")
     data = {
         "grant_type": "authorization_code",
         "code": code,
@@ -101,7 +101,7 @@ async def _refresh_access_token(refresh_token: str, client_id: str | None) -> di
 
 
 def _credentials(access_token: str) -> Credentials:
-    # Lately refreshes tokens itself (iOS clients have no secret, which
+    # Cal refreshes tokens itself (iOS clients have no secret, which
     # google-auth can't refresh), so the credentials carry only the token.
     return Credentials(token=access_token, scopes=SCOPES)
 
@@ -114,7 +114,7 @@ async def google_account_email(access_token: str) -> str:
     try:
         return await run_in_threadpool(lookup)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Lately couldn't read that Google Calendar.") from exc
+        raise HTTPException(status_code=400, detail="Cal couldn't read that Google Calendar.") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +195,7 @@ async def save_google_account(
 
 
 async def sync_calendar_list(user: AuthUser, account: dict, access_token: str) -> list[dict]:
-    """Copy an account's calendars into Lately, keeping the user's settings."""
+    """Copy an account's calendars into Cal, keeping the user's settings."""
     service_account = BoundAccount(id=account["id"], credentials=_credentials(access_token))
     found = await run_in_threadpool(lambda: discover_calendars(service_account.service()))
     known = {row["external_id"]: row for row in await list_calendars(user) if row.get("account_id") == account["id"]}
@@ -222,17 +222,17 @@ async def sync_calendar_list(user: AuthUser, account: dict, access_token: str) -
 
 
 async def ensure_cal_calendar(user: AuthUser) -> dict:
-    """Lately's own calendar, which holds Lately-only events. Created on first use."""
+    """Cal's own calendar, which holds Cal-only events. Created on first use."""
     rows = await rest(user, "GET", "calendars", params={
         "user_id": f"eq.{user.id}", "account_id": "is.null", "select": "*",
     })
     if rows:
         return rows[0]
-    # Not the default unless the user picks "Only in Lately": new events
+    # Not the default unless the user picks "Only in Cal": new events
     # normally go to a Google calendar too.
     rows = await rest(user, "POST", "calendars", prefer="return=representation", payload={
         "user_id": user.id, "account_id": None, "external_id": CAL_CALENDAR_ID,
-        "name": "Lately", "color": "#7C6CF2", "access_role": "owner", "is_default": False,
+        "name": "Cal", "color": "#7C6CF2", "access_role": "owner", "is_default": False,
     })
     return rows[0]
 
@@ -300,7 +300,7 @@ async def bound_google_accounts(user: AuthUser) -> tuple[list[BoundAccount], Wri
     target = None
     default = next((c for c in calendars if c.get("is_default")), None)
     if default and default.get("account_id") is None:
-        target = None  # "Only in Lately": new events never leave Lately.
+        target = None  # "Only in Cal": new events never leave Cal.
     elif default and any(b.id == default["account_id"] for b in bound):
         target = WriteTarget(default["account_id"], default["external_id"])
     elif bound:

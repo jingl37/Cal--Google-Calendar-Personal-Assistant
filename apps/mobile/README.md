@@ -1,4 +1,4 @@
-# Lately for iPhone
+# Cal for iPhone
 
 Expo (SDK 58) app in the "fresh greens, yellow Nico" design: Chat (Nico's
 home), To-do, Calendar and Me tabs, a full-screen chat with Nico, and an

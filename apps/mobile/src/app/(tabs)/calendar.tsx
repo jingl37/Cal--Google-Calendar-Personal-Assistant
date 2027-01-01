@@ -81,7 +81,7 @@ export default function CalendarScreen() {
   const rangeKey = `${isoDate(from)}:${rangeDays}`;
   const [phone, setPhone] = useState<{ key: string; events: EventItem[] | null }>({ key: '', events: null });
   useEffect(() => {
-    // Calendars on this phone (Apple Calendar) are read here, fresher than the copy Lately keeps.
+    // Calendars on this phone (Apple Calendar) are read here, fresher than the copy Cal keeps.
     let live = true;
     const [start, days] = rangeKey.split(':');
     const begin = new Date(`${start}T00:00:00`);
@@ -257,7 +257,7 @@ export default function CalendarScreen() {
 
 function sourceLabel(event: EventItem): string {
   const s = event.source;
-  if (s.type === 'cal') return 'Lately';
+  if (s.type === 'cal') return 'Cal';
   if (s.type === 'device') return `${s.calendarName} · Apple Calendar (view only)`;
   return [s.accountLabel, s.calendarName].filter(Boolean).join(' · ') + (s.writable ? '' : ' (view only)');
 }

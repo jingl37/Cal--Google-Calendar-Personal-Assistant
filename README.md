@@ -1,8 +1,8 @@
-# Lately
+# Cal
 
-Lately brings your personal, work, and school calendars together in one place. With Nico, its AI assistant, you can find time for meetings, schedule events, manage tasks, and stay on top of your day just by asking.
+Cal brings your personal, work, and school calendars together in one place. With Nico, its AI assistant, you can find time for meetings, schedule events, manage tasks, and stay on top of your day just by asking.
 
-![Home, to-do and calendar tabs in Lately, shown with sample data](docs/images/app-tabs.png)
+![Home, to-do and calendar tabs in Cal, shown with sample data](docs/images/app-tabs.png)
 
 ## What it does
 
@@ -11,12 +11,12 @@ Instead of clicking through menus to manage your schedule, you can tell Nico wha
 <img src="docs/images/chat-undo.png" width="320" alt="Nico confirms a coffee on Monday at 2:00 with an Undo button, shown with sample data">
 
 - See all your calendars in one agenda.
-- Keep Lately in sync both ways with Google Calendar and Apple Calendar. When an event changes in one of them, Lately shows you what moved, and you keep the change or put it back.
-- Add or edit events by hand, make them repeat, or keep them in Lately and off Google.
+- Keep Cal in sync both ways with Google Calendar and Apple Calendar. When an event changes in one of them, Cal shows you what moved, and you keep the change or put it back.
+- Add or edit events by hand, make them repeat, or keep them in Cal and off Google.
 - Hold a button and talk to Nico instead of typing.
 - Send Nico a photo or PDF, such as a flyer or a syllabus. Nico lists the classes, events and deadlines it finds and asks before adding them. There is also a class schedule import where you check and edit each class first.
 - Turn messages into plans. Share a text or screenshot from your phone, forward an email, connect Gmail, or use the bot for Discord, Slack and GroupMe.
-- Block time for to-dos. Say how long something takes and Lately reserves time before it's due, splitting long work into sessions. If the deadline is close, Lately asks first.
+- Block time for to-dos. Say how long something takes and Cal reserves time before it's due, splitting long work into sessions. If the deadline is close, Cal asks first.
 - Get alerts for clashes and deadlines while the app is closed. Everything else waits for one morning brief and an evening check-in, and alerts wait until your quiet hours end.
 - Get plans for your free time, based on your open slots, habits, interests, the weather and what's on nearby.
 - Let Nico draft messages to other people. Nothing goes out until you tap Send.
@@ -48,12 +48,12 @@ A few decisions shaped the code:
 - The model never writes to a calendar directly. It calls Python functions, and adding or moving a timed event first checks for overlaps, to-dos set for the same time and short gaps between locations ([`guardrails.py`](backend/guardrails.py)).
 - Changes are saved to an action log with a before and after copy, so you can undo what Nico did. That is why Nico can act on a clear request without asking "are you sure?" ([`store.py`](backend/store.py)).
 - Conflicts, deadline warnings and Nico's moods come from ordinary code with no AI call, which keeps them predictable and cheap ([`proactive.py`](backend/proactive.py)).
-- Lately keeps its own copy of your Google events and asks Google only for what changed since the last look. Lately recognizes its own edits, so it doesn't ask you about them ([`sync.py`](backend/sync.py)).
+- Cal keeps its own copy of your Google events and asks Google only for what changed since the last look. Cal recognizes its own edits, so it doesn't ask you about them ([`sync.py`](backend/sync.py)).
 - If the main model is overloaded, the request is retried and then sent to a lighter one. Only the model call repeats, so an event can't be added twice by a retry ([`llm.py`](backend/llm.py)).
 
 ## Privacy
 
-Calendars are personal, so each user's rows are protected by Postgres row-level security, and Google tokens are encrypted before they are stored. Lately's database holds a copy of your Google events, and of Apple Calendar events if you turn that on, so Nico can plan around them. Chat messages, attached files, voice clips from the phone and the calendar details Nico needs are sent to Meta's API to get an answer. Lately doesn't store the voice clips.
+Calendars are personal, so each user's rows are protected by Postgres row-level security, and Google tokens are encrypted before they are stored. Cal's database holds a copy of your Google events, and of Apple Calendar events if you turn that on, so Nico can plan around them. Chat messages, attached files, voice clips from the phone and the calendar details Nico needs are sent to Meta's API to get an answer. Cal doesn't store the voice clips.
 
 Keys live in `.env` files that Git ignores. The `.env.example` files list the settings with placeholder values.
 

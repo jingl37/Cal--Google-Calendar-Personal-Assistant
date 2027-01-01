@@ -30,7 +30,7 @@ function moment(iso: string): string {
   return iso.length === 10 ? day : `${day}, ${formatTime(iso)}`;
 }
 
-/** "Was … Now …" for an event that moved outside Lately. */
+/** "Was … Now …" for an event that moved outside Cal. */
 function movedText(item: InboxItem): string | null {
   const { from, to } = item.payload as OutsideChange;
   return item.kind === 'outside_change' && from && to && from !== to ? `Was ${moment(from)}.\nNow ${moment(to)}.` : null;
@@ -82,7 +82,7 @@ export default function InboxSheet() {
       )}
       {items.map((item) => {
         const moved = movedText(item);
-        // Lately can't undo a change on a calendar it only reads, so there is nothing to decide.
+        // Cal can't undo a change on a calendar it only reads, so there is nothing to decide.
         const told = item.kind === 'conflict' || (item.kind === 'deadline_risk' && Array.isArray(item.payload.proposed_blocks) && !item.payload.proposed_blocks.length) || (item.kind === 'outside_change' && !!(item.payload as OutsideChange).applied);
         return (
         <Card key={item.id} style={{ gap: 6 }}>

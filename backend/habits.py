@@ -21,7 +21,7 @@ from private import without
 from routes.events import agenda_items
 from supabase_store import AuthUser, rest
 
-log = logging.getLogger("lately.habits")
+log = logging.getLogger("cal.habits")
 
 LOOK_BACK = timedelta(days=54)  # what the synced store can answer
 RECENT = timedelta(days=21)

@@ -1,7 +1,7 @@
 """Apple Calendar events, sent up by the phone.
 
 Only the phone can read Apple Calendar, so it sends the visible calendars'
-events for a window of days. Lately keeps a read-only copy: Nico and the website
+events for a window of days. Cal keeps a read-only copy: Nico and the website
 can see those events, and conflict checks count them.
 """
 
@@ -47,7 +47,7 @@ def _moment(text: str) -> datetime:
     try:
         moment = datetime.fromisoformat(text)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="One of the events has a date Lately can't read.") from exc
+        raise HTTPException(status_code=422, detail="One of the events has a date Cal can't read.") from exc
     if not moment.tzinfo:
         raise HTTPException(status_code=422, detail="Event times need a time zone.")
     return moment
@@ -108,7 +108,7 @@ async def upload_device_events(input_data: DeviceUpload, user: AuthUser = Depend
 
 @router.delete("/api/accounts/device")
 async def remove_device_events(user: AuthUser = Depends(current_user)):
-    """Disconnecting Apple Calendar removes Lately's copy of it."""
+    """Disconnecting Apple Calendar removes Cal's copy of it."""
     account = await _apple_account(user)
     if account:
         await delete_account(user, account["id"])

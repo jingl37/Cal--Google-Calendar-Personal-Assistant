@@ -17,7 +17,7 @@ from routes.events import load_user_facts
 from supabase_store import AuthUser, current_user, save_conversation
 
 router = APIRouter()
-log = logging.getLogger("lately.ideas")
+log = logging.getLogger("cal.ideas")
 
 
 class IdeasInput(BaseModel):

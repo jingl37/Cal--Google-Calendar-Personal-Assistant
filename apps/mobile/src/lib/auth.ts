@@ -46,7 +46,7 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     return error ? { ok: false, message: error.message } : { ok: false, cancelled: true };
   }
   const redirectTo = phoneReturnAddress(Linking.createURL('auth-callback'));
-  if (__DEV__) console.log(`[Lately] Google sign-in returns to ${redirectTo}`);
+  if (__DEV__) console.log(`[Cal] Google sign-in returns to ${redirectTo}`);
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -60,14 +60,14 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 
   if (__DEV__) {
     const sent = new URL(data.url).searchParams.get('redirect_to');
-    if (sent !== redirectTo) console.log(`[Lately] Supabase was asked to return to ${sent}`);
+    if (sent !== redirectTo) console.log(`[Cal] Supabase was asked to return to ${sent}`);
   }
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (result.type !== 'success') return { ok: false, cancelled: true };
 
   const params = Linking.parse(result.url).queryParams ?? {};
   if (typeof params.error_description === 'string') return { ok: false, message: params.error_description };
-  if (typeof params.code !== 'string') return { ok: false, message: "Google didn't send Lately a sign-in code. Try again." };
+  if (typeof params.code !== 'string') return { ok: false, message: "Google didn't send Cal a sign-in code. Try again." };
 
   return finishGoogleSignIn(params.code);
 }

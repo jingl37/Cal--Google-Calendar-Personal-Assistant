@@ -88,7 +88,7 @@ def test_syllabus_exams_and_due_dates(client, db, model):
     assert client.put(where, json={"classes": [], "exams": bad}).status_code == 422
     assert client.put(where, json={"classes": [], "exams": body["exams"], "deadlines": body["deadlines"]}).status_code == 200
     done = client.post(f"{where}/import", params={"timezone": "UTC"}).json()
-    assert done["message"] == "Added 2 exams, 1 due date to Lately."
+    assert done["message"] == "Added 2 exams, 1 due date to Cal."
     events = {e["title"]: e for e in db.rows("events")}
     assert events["CS 101 Final"]["all_day"] and events["CS 101 Midterm"]["starts_at"] == f"{DAY}T14:00:00+00:00"
     [task] = db.rows("tasks")

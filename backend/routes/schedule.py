@@ -188,7 +188,7 @@ async def import_schedule(conversation_id: str, timezone: str = "America/Toronto
             _, rrule_day = WEEKDAYS[weekday.lower()]
             await add_event(NewEventInput(
                 title=item["name"], start=start.isoformat(), end=end.isoformat(), timezone=timezone,
-                location=item.get("location") or "", description="Imported class schedule by Lately.",
+                location=item.get("location") or "", description="Imported class schedule by Cal.",
                 recurrence=[f"RRULE:FREQ=WEEKLY;BYDAY={rrule_day};UNTIL={term_end}"],
             ), "schedule")
     series, zone = len(action_ids), zone_for(timezone)
@@ -211,7 +211,7 @@ async def import_schedule(conversation_id: str, timezone: str = "America/Toronto
             "title": item["title"], "due_at": moment(item["date"], item.get("time") or "23:59").isoformat(), "origin": "syllabus"})
         action_ids.append(action["id"])
     created = len(action_ids)
-    where = "Google Calendar" if CURRENT_ACCOUNTS.get() and DEFAULT_TARGET.get() else "Lately"
+    where = "Google Calendar" if CURRENT_ACCOUNTS.get() and DEFAULT_TARGET.get() else "Cal"
     conversation.pop("pending_schedule", None)
     now = datetime.now().isoformat()
     counts = [f"{n} {one if n == 1 else many}" for n, one, many in (

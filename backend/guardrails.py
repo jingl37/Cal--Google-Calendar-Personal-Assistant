@@ -1,6 +1,6 @@
 """Checks made before a write: conflicts, travel gaps, preferences.
 
-They work on agenda items (see routes/events.py), so Google, Lately-only and
+They work on agenda items (see routes/events.py), so Google, Cal-only and
 Apple events all count.
 """
 
@@ -75,7 +75,7 @@ def todo_clashes(start_text, end_text, timezone, items):
 
 
 def preference_warnings(start_text, end_text):
-    """Apply simple guardrails based on the user facts Lately has learned."""
+    """Apply simple guardrails based on the user facts Cal has learned."""
     # Facts come from the per-request context variable, so one user's
     # preferences can never leak into another user's calendar checks.
     facts = " ".join(USER_FACTS.get()).lower()

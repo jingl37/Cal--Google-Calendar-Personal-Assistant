@@ -185,7 +185,7 @@ def deadlines_at_risk(tasks: list[dict], items: list[dict], now: datetime, timez
 
     Only to-dos the person committed to or gave a length count: "buy milk"
     needs a reminder, not a block. Each result carries proposed blocks, and
-    Lately asks before adding them.
+    Cal asks before adding them.
     """
     zone = ZoneInfo(timezone)
     risks = []

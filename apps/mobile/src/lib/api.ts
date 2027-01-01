@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Call the Lately backend as the signed-in user. A FormData body goes up as a file upload. */
+/** Call the Cal backend as the signed-in user. A FormData body goes up as a file upload. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {};
@@ -28,7 +28,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
     });
   } catch {
-    throw new ApiError(0, "Lately can't reach its server. Check your connection and try again.");
+    throw new ApiError(0, "Cal can't reach its server. Check your connection and try again.");
   }
 
   if (!response.ok) {

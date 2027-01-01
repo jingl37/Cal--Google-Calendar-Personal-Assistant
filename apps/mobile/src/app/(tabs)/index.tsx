@@ -106,7 +106,7 @@ export default function HomeScreen() {
               <Tap onPress={() => talk({ hello })} label={data?.line ?? 'Tap me to talk'} style={[styles.pill, tight, listening && { maxWidth: stageWidth - 60 }]}>
                 <Text style={styles.pillText} numberOfLines={2}>
                   {listening ? (voice.state === 'thinking' ? 'Got it\u2026' : voice.heard || 'I\u2019m listening\u2026')
-                    : voice.error ?? (home.error ? 'I can\u2019t reach Lately' : data?.line ?? 'Tap me, or hold to talk')}
+                    : voice.error ?? (home.error ? 'I can\u2019t reach Cal' : data?.line ?? 'Tap me, or hold to talk')}
                 </Text>
                 <View style={[styles.dot, { left: '50%', marginLeft: -9, top: -9, width: 18, height: 18 }]} />
                 <View style={[styles.dot, { left: '50%', marginLeft: 1, top: -24, width: 10, height: 10 }]} />

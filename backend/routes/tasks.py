@@ -1,4 +1,4 @@
-"""Tasks live in Lately only, with an evening "Did you finish?" check-in."""
+"""Tasks live in Cal only, with an evening "Did you finish?" check-in."""
 
 from datetime import datetime, timedelta
 

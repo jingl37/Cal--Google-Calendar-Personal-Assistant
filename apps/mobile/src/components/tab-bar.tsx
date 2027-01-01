@@ -61,7 +61,7 @@ export function SideBar({ current, onPick, inChat = false }: { current: string; 
   const nico = (
     <>
       <Nico size={112} mood="screen" reacting={reacting} />
-      <Text style={[type.heading, { color: palette.text, marginTop: 4 }]}>Lately</Text>
+      <Text style={[type.heading, { color: palette.text, marginTop: 4 }]}>Cal</Text>
     </>
   );
   return (
