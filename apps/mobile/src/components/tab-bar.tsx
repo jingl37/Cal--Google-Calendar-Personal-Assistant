@@ -64,8 +64,7 @@ export function SideBar({ current, onPick, inChat = false }: { current: string; 
   return (
     <View style={styles.side}>
       <View style={{ alignItems: 'flex-end' }}>{toggle}</View>
-      {inChat ? <View style={styles.sideDado}>{dado}</View>
-        : <Tap onPress={() => talk()} label="Talk to Dado" hint="Opens the chat" style={styles.sideDado}>{dado}</Tap>}
+      <Tap onPress={() => onPick('index')} label="Home" style={styles.sideDado}>{dado}</Tap>
       <View accessibilityRole="tablist" style={{ gap: 4 }}>
         {Object.entries(TABS).map(([name, tab]) => {
           const focused = name === current;

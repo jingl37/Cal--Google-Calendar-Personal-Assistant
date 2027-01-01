@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brain } from '@/components/dado/brain';
 import { Dado } from '@/components/dado/dado';
+import { Icon } from '@/components/icons';
 import { useTalkToDado } from '@/components/tab-bar';
-import { Tap } from '@/components/ui';
+import { RoundButton, Tap } from '@/components/ui';
 import { query } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
 import { useLayout } from '@/lib/layout';
@@ -61,6 +62,12 @@ export default function HomeScreen() {
         <Text accessibilityRole="header" style={[type.hero, { color: palette.text }]}>
           {today.toLocaleDateString([], { month: 'long', day: 'numeric' })}
         </Text>
+        {/* Small on a phone, so it stays above a long date such as September 30. */}
+        <View style={[styles.mail, wide && { top: 20, right: 24 }]}>
+          <RoundButton label="Waiting for you" onPress={() => router.push('/inbox')} size={wide ? 52 : 44}>
+            <Icon name="mail" size={wide ? 24 : 22} />
+          </RoundButton>
+        </View>
       </View>
 
       <View style={[styles.stage, { width: stageWidth, alignSelf: 'center' }]}>
@@ -151,6 +158,7 @@ function Bubble({ size, label, onPress, style, delay, tail }: {
 
 const styles = StyleSheet.create({
   header: { alignItems: 'center', paddingTop: 24 },
+  mail: { position: 'absolute', top: 6, right: 16 },
   stage: { flex: 1 },
   bubbles: { position: 'absolute', left: 0, right: 0, top: 8, height: 140, zIndex: 2 },
   bubble: { backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, ...shadow.float },
