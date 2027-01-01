@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { brain } from '@/components/dado/brain';
 import { Dado } from '@/components/dado/dado';
-import { Button, Card, Notice } from '@/components/ui';
+import { Icon } from '@/components/icons';
+import { Button, Card, Notice, RoundButton } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { haptic } from '@/lib/haptics';
 import { dayOf, formatDay, formatTime, fromIsoDate } from '@/lib/time';
@@ -12,6 +14,7 @@ import { palette, space, type } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { useUndo } from '@/lib/undo';
 
+const WEB = Platform.OS === 'web';
 const ACCEPT_LABELS: Record<InboxItem['kind'], string> = {
   proposed_event: 'Add to calendar',
   proposed_task: 'Add to-do',
@@ -60,8 +63,16 @@ export default function InboxSheet() {
 
   const items = inbox.data?.items ?? [];
   return (
-    <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
-      <Text accessibilityRole="header" style={[type.title, { fontSize: 32, color: palette.text }]}>Waiting for you</Text>
+    <ScrollView contentContainerStyle={[{ padding: space.xl, gap: space.md }, WEB && styles.page]}>
+      <View style={styles.header}>
+        {/* On a phone this is a sheet you swipe away. On the website it's a page. */}
+        {WEB ? (
+          <RoundButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} size={48}>
+            <Icon name="back" size={24} />
+          </RoundButton>
+        ) : null}
+        <Text accessibilityRole="header" style={[type.title, { fontSize: 32, color: palette.text, flexShrink: 1 }]}>Waiting for you</Text>
+      </View>
       {inbox.error ? <Notice tone="danger" text={inbox.error} /> : null}
       {inbox.data && items.length === 0 && (
         <View style={styles.empty}>
@@ -93,6 +104,8 @@ export default function InboxSheet() {
 }
 
 const styles = StyleSheet.create({
+  page: { width: '100%', maxWidth: 680, alignSelf: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   empty: { alignItems: 'center', gap: space.sm, marginTop: space.lg },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
 });

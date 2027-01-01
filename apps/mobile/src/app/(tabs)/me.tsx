@@ -200,6 +200,9 @@ export default function MeScreen() {
           </Row>
         ) : null}
         {google.error ? <Notice tone="danger" text={google.error} style={{ marginBottom: space.sm }} /> : null}
+      </Card>
+
+      <Card style={styles.list}>
         <Row icon="sparkle" label="Run setup again" onPress={() => router.push('/welcome')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>

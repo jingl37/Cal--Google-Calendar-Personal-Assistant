@@ -290,7 +290,7 @@ export default function ChatScreen() {
             <Tap label="Remove it" onPress={() => setAttached(null)} style={styles.detach}><Icon name="close" size={18} /></Tap>
           </View>
         ) : null}
-        <View style={styles.composer}>
+        <View style={[styles.composer, Platform.OS === 'web' && { paddingBottom: wide ? 28 : 20 }]}>
           <RoundButton label={choosing ? 'Close' : 'Add a photo or file'} onPress={() => setChoosing(!choosing)} size={52}>
             <Icon name={choosing ? 'close' : 'plus'} size={24} weight={2.4} />
           </RoundButton>
