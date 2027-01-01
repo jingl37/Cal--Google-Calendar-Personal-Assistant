@@ -7,30 +7,33 @@ import Svg, { Path } from 'react-native-svg';
 import { brain, POSES, type Pose } from './brain';
 import { DIGIT_HEIGHT, DIGITS, PLACES, type Place } from './page-number';
 
+import { useToday } from '@/lib/today';
+
 // Each sheet keeps the part of a 480 px render cell that Dado covers in it
 // (crop = [x, y, w, h] on that 480 px grid, whatever the file's resolution).
 type Sheet = { source: number; cols: number; rows: number; crop: readonly [number, number, number, number] };
+// An open page keeps a picture until its path changes, so give a redrawn sheet a new one.
 const CELL = 480;
 const OLD_CROP = [12, 50, 428, 384] as const;
 
 // Small sheets: enough for the corner button and the chat header.
 const SMALL = {
-  gaze: { source: require('../../../assets/dado/gaze.webp'), cols: 9, rows: 7, crop: OLD_CROP },
-  expr: [{ source: require('../../../assets/dado/expr.webp'), cols: 8, rows: 8, crop: OLD_CROP }],
-  react: { source: require('../../../assets/dado/react.webp'), cols: 6, rows: 4, crop: OLD_CROP },
+  gaze: { source: require('../../../assets/dado/blank/gaze.webp'), cols: 9, rows: 7, crop: OLD_CROP },
+  expr: [{ source: require('../../../assets/dado/blank/expr.webp'), cols: 8, rows: 8, crop: OLD_CROP }],
+  react: { source: require('../../../assets/dado/blank/react.webp'), cols: 6, rows: 4, crop: OLD_CROP },
 };
 // Sharp sheets, rendered at 960 px (see cube/hd.py), for a big Dado. Each
 // expression is its own file so only the one on screen is decoded.
 const HD_EXPR = [8, 50, 432, 384] as const;
 const HD = {
-  gaze: { source: require('../../../assets/dado/hd/gaze.webp'), cols: 9, rows: 7, crop: [8, 114, 394, 312] as const },
+  gaze: { source: require('../../../assets/dado/blank/hd/gaze.webp'), cols: 9, rows: 7, crop: [8, 114, 394, 312] as const },
   expr: [
-    require('../../../assets/dado/hd/expr-0.webp'), require('../../../assets/dado/hd/expr-1.webp'),
-    require('../../../assets/dado/hd/expr-2.webp'), require('../../../assets/dado/hd/expr-3.webp'),
-    require('../../../assets/dado/hd/expr-4.webp'), require('../../../assets/dado/hd/expr-5.webp'),
-    require('../../../assets/dado/hd/expr-6.webp'), require('../../../assets/dado/hd/expr-7.webp'),
+    require('../../../assets/dado/blank/hd/expr-0.webp'), require('../../../assets/dado/blank/hd/expr-1.webp'),
+    require('../../../assets/dado/blank/hd/expr-2.webp'), require('../../../assets/dado/blank/hd/expr-3.webp'),
+    require('../../../assets/dado/blank/hd/expr-4.webp'), require('../../../assets/dado/blank/hd/expr-5.webp'),
+    require('../../../assets/dado/blank/hd/expr-6.webp'), require('../../../assets/dado/blank/hd/expr-7.webp'),
   ].map((source) => ({ source, cols: 8, rows: 1, crop: HD_EXPR })),
-  react: { source: require('../../../assets/dado/hd/react.webp'), cols: 6, rows: 4, crop: [10, 100, 420, 328] as const },
+  react: { source: require('../../../assets/dado/blank/hd/react.webp'), cols: 6, rows: 4, crop: [10, 100, 420, 328] as const },
 };
 /** From this size up the small sheets would be stretched and look soft. */
 const HD_FROM = 120;
@@ -237,20 +240,6 @@ export function Dado({ size, mood = null, reacting = false, style }: {
       </Animated.View>
     </View>
   );
-}
-
-/** Today, kept right when the day changes while Dado is on screen. */
-function useToday(): Date {
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    // Checked now and then instead of timed to midnight: timers stop while a phone or laptop sleeps.
-    const id = setInterval(() => setToday((was) => {
-      const now = new Date();
-      return now.toDateString() === was.toDateString() ? was : now;
-    }), 5000);
-    return () => clearInterval(id);
-  }, []);
-  return today;
 }
 
 /** A day of the month lying on Dado's page, tilted and bent along with it. */

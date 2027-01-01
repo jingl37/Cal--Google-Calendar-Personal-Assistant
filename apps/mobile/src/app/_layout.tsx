@@ -1,11 +1,11 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { brain } from '@/components/dado/brain';
+import { Opening } from '@/components/opening';
 import { SessionProvider, useSession } from '@/lib/session';
 import { palette } from '@/lib/theme';
 import { UndoProvider } from '@/lib/undo';
@@ -37,17 +37,20 @@ export default function RootLayout() {
 function Root() {
   const { session, loading } = useSession();
 
-  useEffect(() => {
-    if (!loading) SplashScreen.hideAsync();
-  }, [loading]);
+  return (
+    <>
+      {loading ? null : <Screens signedIn={!!session} />}
+      <Opening ready={!loading} />
+    </>
+  );
+}
 
-  if (loading) return null;
-
+function Screens({ signedIn }: { signedIn: boolean }) {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.background } }}>
-        <Stack.Protected guard={!!session}>
+        <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="chat" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
@@ -59,7 +62,7 @@ function Root() {
             contentStyle: { backgroundColor: palette.background },
           }} />
         </Stack.Protected>
-        <Stack.Protected guard={!session}>
+        <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
       </Stack>
