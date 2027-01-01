@@ -4,7 +4,7 @@ import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 're
 
 import { brain, useScreenMood, type Pose } from '@/components/dado/brain';
 import { AppleMark, GoogleMark, Icon, type IconName } from '@/components/icons';
-import { Card, Confirm, Notice, Screen, Sheet, SheetRow, Tap, Toggle } from '@/components/ui';
+import { Card, Confirm, Notice, RoundButton, Screen, Sheet, SheetRow, Tap, Toggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { connectDeviceCalendars, deviceCalendarsSupported, disconnectDeviceCalendars, sendDeviceEvents, useDeviceCalendars } from '@/lib/device-calendar';
 import { askForNotifications, forgetDevice, registerDevice, syncReminders } from '@/lib/notify';
@@ -109,7 +109,9 @@ export default function MeScreen() {
   const hasGoogle = list.some((a) => a.provider === 'google');
 
   return (
-    <Screen title="Me" column refreshControl={<RefreshControl refreshing={false} onRefresh={() => { profile.reload(); accounts.reload(); }} tintColor={palette.text} />}>
+    <Screen title="Me" column
+      right={<RoundButton label="Waiting for you" onPress={() => router.push('/inbox')}><Icon name="mail" size={24} /></RoundButton>}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => { profile.reload(); accounts.reload(); }} tintColor={palette.text} />}>
       <Card style={styles.profile}>
         <View style={styles.avatar}><Text style={{ fontSize: 28, fontWeight: '600', color: palette.text }}>{name.slice(0, 1).toUpperCase()}</Text></View>
         <View style={{ flex: 1 }}>
@@ -146,9 +148,6 @@ export default function MeScreen() {
         </Row>
         <Row icon="sun" label="Morning brief" onPress={() => setSheet('brief')}>
           <Text style={styles.detail}>{clock(p?.morning_brief_time?.slice(0, 5) ?? '08:00')}</Text>
-        </Row>
-        <Row icon="tray" label="Waiting for you" onPress={() => router.push('/inbox')}>
-          <Icon name="arrow" size={20} color={palette.textMuted} />
         </Row>
         <Row icon="heart" label="What Dado knows" onPress={() => router.push('/memory')}>
           <Icon name="arrow" size={20} color={palette.textMuted} />
